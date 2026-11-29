@@ -244,7 +244,13 @@ class RoomBookingAPITests(APITestCase):
         return response
 
     def cancel_booking(self, booking_id):
-        return self.client.post(f'{self.booking_url}{booking_id}/cancel/', {}, format='json')
+        booking = RoomBooking.objects.filter(pk=booking_id).first()
+        email = booking.guest_email if booking else ''
+        return self.client.post(
+            f'{self.booking_url}{booking_id}/cancel/',
+            {'email': email},
+            format='json',
+        )
 
     def test_create_booking_success(self):
         """Test successful booking creation"""
@@ -359,7 +365,11 @@ class RoomBookingAPITests(APITestCase):
             guest_phone='+2222222222',
         )
         booking_id = signup_response.data['booking']['id']
-        cancel_response = self.client.post(f'{self.booking_url}{booking_id}/cancel/', {}, format='json')
+        cancel_response = self.client.post(
+            f'{self.booking_url}{booking_id}/cancel/',
+            {'email': 'cancelled@example.com'},
+            format='json',
+        )
         self.assertEqual(cancel_response.status_code, status.HTTP_200_OK)
 
         lookup_response = self.client.get(f'{self.booking_url}{booking_id}/', format='json')
@@ -720,7 +730,11 @@ class RoomBookingIntegrationTests(APITestCase):
         booking_data = self.create_booking(guest_name='Cancel Public', guest_email='cancel-public@example.com', guest_phone='+5555555555')
         booking_id = booking_data['booking']['id']
 
-        response = self.client.post(f'{self.booking_url}{booking_id}/cancel/', {}, format='json')
+        response = self.client.post(
+            f'{self.booking_url}{booking_id}/cancel/',
+            {'email': 'cancel-public@example.com'},
+            format='json',
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['booking']['status'], 'CANCELLED')
 

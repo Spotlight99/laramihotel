@@ -269,20 +269,28 @@ export const bookingsAPI = {
     return data;
   },
 
-  cancel: async (id: number, token?: string) => {
+  cancel: async (
+    id: number,
+    proof?: { email?: string; phone?: string },
+    token?: string
+  ) => {
     const url = `${API_BASE_URL}/bookings/${id}/cancel/`;
     console.log('📡 Cancelling booking:', { url, id });
-    
+
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
     };
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
-    
+
     const res = await makeRequest(url, {
       method: 'POST',
       headers,
+      body: JSON.stringify({
+        email: proof?.email || '',
+        phone: proof?.phone || '',
+      }),
     });
     
     const data = await res.json();

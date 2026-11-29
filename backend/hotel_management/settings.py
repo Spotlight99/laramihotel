@@ -6,8 +6,11 @@ import dj_database_url
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = config('SECRET_KEY', default='django-insecure-development-key-change-in-production')
-DEBUG = config('DEBUG', default=True, cast=bool)
-ALLOWED_HOSTS = str(config('DJANGO_ALLOWED_HOSTS', default='localhost,127.0.0.1')).split(',')
+DEBUG = config('DEBUG', default=False, cast=bool)
+ALLOWED_HOSTS = str(config(
+    'DJANGO_ALLOWED_HOSTS',
+    default='localhost,127.0.0.1,.onrender.com,.vercel.app',
+)).split(',')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -118,9 +121,6 @@ CORS_ALLOW_HEADERS = [
     'authorization',
 ]
 
-# Security: Allow all hosts (or restrict as needed)
-ALLOWED_HOSTS = ["*"]
-
 # Supabase Configuration
 SUPABASE_URL = config('SUPABASE_URL', default='')
 SUPABASE_KEY = config('SUPABASE_KEY', default='')
@@ -129,6 +129,9 @@ SUPABASE_STORAGE_BUCKET = config(
     'SUPABASE_STORAGE_BUCKET',
     default='rooms'
 )
+# Optional: legacy shared JWT secret. Supabase now issues ES256 tokens verified
+# against the project JWKS, so this is only a fallback.
+SUPABASE_JWT_SECRET = config('SUPABASE_JWT_SECRET', default='')
 
 # WhatsApp Configuration
 MANAGER_WHATSAPP = config('MANAGER_WHATSAPP', default='2348146800508')

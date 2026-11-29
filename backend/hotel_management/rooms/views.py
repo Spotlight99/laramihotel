@@ -27,7 +27,13 @@ def debug_rooms(request):
             "status": "error",
             "error": str(e)
         })
-class RoomViewSet(viewsets.ModelViewSet):
+class RoomViewSet(viewsets.ReadOnlyModelViewSet):
+    """Public, read-only room catalogue.
+
+    Writes (create/update/delete) are only exposed through the manager-only
+    endpoints in ``hotel_management.rooms.admin_views``.
+    """
+
     queryset = Room.objects.all()
     serializer_class = RoomSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -74,7 +80,12 @@ class RoomViewSet(viewsets.ModelViewSet):
         serializer = HotelSerializer(hotel)
         return Response(serializer.data)
 
-class HotelViewSet(viewsets.ModelViewSet):
+class HotelViewSet(viewsets.ReadOnlyModelViewSet):
+    """Public, read-only hotel information.
+
+    Updates go through the manager-only ``AdminHotelViewSet``.
+    """
+
     queryset = Hotel.objects.all()
     serializer_class = HotelSerializer
     permission_classes = [AllowAny]

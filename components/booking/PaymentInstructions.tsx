@@ -13,7 +13,7 @@ interface PaymentInstructionsProps {
 export default function PaymentInstructions({
   amountDue,
   bankName = 'First Bank',
-  accountName = 'Larami Holiday Hotel',
+  accountName = 'Kelvina Holiday Hotel',
   accountNumber = '2034567890',
   bookingReference,
 }: PaymentInstructionsProps) {

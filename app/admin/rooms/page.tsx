@@ -1,13 +1,34 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Search,
+  Plus,
+  LayoutList,
+  LayoutGrid,
+  Pencil,
+  Trash2,
+  BedDouble,
+  Users,
+  X,
+  Upload,
+  Loader2,
+} from 'lucide-react';
 import { adminAPI } from '@/lib/admin-api';
+import {
+  RoomStatusBadge,
+  PageHeader,
+  Spinner,
+  ErrorNote,
+  EmptyState,
+  naira,
+} from '@/components/admin/ui';
 
 interface Room {
   id: number;
   room_number: string;
   room_type: string;
-  price_per_night: number;
+  price_per_night: string | number;
   capacity: number;
   status: string;
   amenities: string[] | string;
@@ -15,500 +36,567 @@ interface Room {
   image_url: string;
 }
 
+const ROOM_TYPES = ['STANDARD', 'DELUXE', 'EXECUTIVE', 'SUITE', 'STUDIO'];
+const ROOM_STATUSES = ['AVAILABLE', 'RESERVED', 'OCCUPIED', 'MAINTENANCE'];
+const STATUS_FILTERS = ['All', 'Available', 'Reserved', 'Occupied', 'Maintenance'];
+
+const EMPTY_FORM = {
+  room_number: '',
+  room_type: 'STANDARD',
+  price_per_night: '',
+  capacity: '2',
+  status: 'AVAILABLE',
+  amenities: '',
+  description: '',
+};
+
 export default function RoomsManagement() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+
+  const [view, setView] = useState<'table' | 'grid'>('table');
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    room_number: '',
-    room_type: 'STANDARD',
-    price_per_night: '',
-    capacity: '2',
-    amenities: '',
-    description: '',
-  });
+  const [form, setForm] = useState({ ...EMPTY_FORM });
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imageError, setImageError] = useState<string | null>(null);
-
-  const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    setImageError(null);
-
-    if (file) {
-      const fileSizeMB = file.size / (1024 * 1024);
-      
-      // Check file size
-      if (file.size > MAX_FILE_SIZE) {
-        setImageError(`❌ Image too large (${fileSizeMB.toFixed(1)}MB). Maximum is 20MB.`);
-        setImageFile(null);
-        return;
-      }
-
-      // Check file type
-      if (!file.type.startsWith('image/')) {
-        setImageError('❌ Please select a valid image file');
-        setImageFile(null);
-        return;
-      }
-
-      setImageFile(file);
-    }
-  };
-
-  const formatErrorMessage = (err: any): string => {
-    if (typeof err === 'string') {
-      // If it looks like JSON, try to parse it
-      try {
-        if (err.startsWith('{') || err.startsWith('[')) {
-          const parsed = JSON.parse(err);
-          if (parsed.error) return parsed.error;
-          if (parsed.detail) return parsed.detail;
-          // Handle field errors like {"field": ["error message"]}
-          for (const [field, messages] of Object.entries(parsed)) {
-            if (Array.isArray(messages)) {
-              return `${field}: ${messages.join(', ')}`;
-            }
-            if (typeof messages === 'string') {
-              return `${field}: ${messages}`;
-            }
-          }
-        }
-      } catch (e) {
-        // Not JSON, return as-is
-      }
-      return err;
-    }
-    
-    if (err instanceof Error) {
-      return err.message;
-    }
-
-    // Handle Django REST Framework error format: {"field": ["error message"]}
-    if (typeof err === 'object') {
-      const errors: string[] = [];
-      for (const [field, messages] of Object.entries(err)) {
-        if (Array.isArray(messages)) {
-          errors.push(`${field}: ${messages.join(', ')}`);
-        } else if (typeof messages === 'string') {
-          errors.push(`${field}: ${messages}`);
-        }
-      }
-      if (errors.length > 0) {
-        return errors.join(' • ');
-      }
-    }
-
-    return 'An unexpected error occurred';
-  };
+  const [submitting, setSubmitting] = useState(false);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
 
   useEffect(() => {
     fetchRooms();
   }, []);
 
+  const flash = (msg: string) => {
+    setSuccess(msg);
+    setTimeout(() => setSuccess(null), 3000);
+  };
+
   const fetchRooms = async () => {
     try {
       const data = await adminAPI.getRooms();
-      setRooms(data.results || data);
+      setRooms(data.results ?? data);
       setError(null);
     } catch (err: any) {
-      console.error('❌ Error fetching rooms:', err);
       setError(err?.message || 'Failed to load rooms');
     } finally {
       setLoading(false);
     }
   };
 
+  const filtered = useMemo(() => {
+    return rooms.filter((r) => {
+      const matchType = typeFilter === 'All' || r.room_type === typeFilter;
+      const matchStatus =
+        statusFilter === 'All' || (r.status || '').toUpperCase() === statusFilter.toUpperCase();
+      const q = search.toLowerCase();
+      const matchSearch =
+        !q || r.room_number.toLowerCase().includes(q) || r.room_type.toLowerCase().includes(q);
+      return matchType && matchStatus && matchSearch;
+    });
+  }, [rooms, typeFilter, statusFilter, search]);
+
+  const counts = useMemo(() => {
+    const c = (s: string) => rooms.filter((r) => (r.status || '').toUpperCase() === s).length;
+    return {
+      total: rooms.length,
+      available: c('AVAILABLE'),
+      occupied: c('OCCUPIED'),
+      reserved: c('RESERVED'),
+      maintenance: c('MAINTENANCE'),
+    };
+  }, [rooms]);
+
+  const openCreate = () => {
+    setForm({ ...EMPTY_FORM });
+    setEditingId(null);
+    setImageFile(null);
+    setDrawerOpen(true);
+  };
+
+  const openEdit = (room: Room) => {
+    setForm({
+      room_number: room.room_number,
+      room_type: room.room_type,
+      price_per_night: String(room.price_per_night),
+      capacity: String(room.capacity),
+      status: room.status,
+      amenities: Array.isArray(room.amenities) ? room.amenities.join(', ') : room.amenities || '',
+      description: room.description || '',
+    });
+    setEditingId(room.id);
+    setImageFile(null);
+    setDrawerOpen(true);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
-    
     try {
-      const roomData: any = {
-        room_number: formData.room_number,
-        room_type: formData.room_type,
-        price_per_night: parseFloat(formData.price_per_night),
-        capacity: parseInt(formData.capacity),
-        amenities: formData.amenities.trim() || '',
-        description: formData.description.trim() || '',
+      const payload: any = {
+        room_number: form.room_number.trim(),
+        room_type: form.room_type,
+        price_per_night: parseFloat(form.price_per_night),
+        capacity: parseInt(form.capacity, 10),
+        status: form.status,
+        amenities: form.amenities.trim(),
+        description: form.description.trim(),
       };
 
-      // Upload image if selected
       if (imageFile) {
-        try {
-          console.log('📤 Uploading image:', imageFile.name, `(${(imageFile.size / 1024).toFixed(2)}KB)`);
-          const uploadData = await adminAPI.uploadImage(imageFile);
-          
-          if (!uploadData.url) {
-            throw new Error('Upload succeeded but no URL returned');
-          }
-          
-          console.log('✅ Image uploaded, URL:', uploadData.url);
-          roomData.image_url = uploadData.url;
-        } catch (uploadErr: any) {
-          const uploadMsg = uploadErr instanceof Error ? uploadErr.message : String(uploadErr);
-          console.error('❌ Image upload failed:', uploadMsg);
-          
-          // Parse error message if it's JSON
-          const friendlyUploadError = formatErrorMessage(uploadMsg);
-          setError(`⚠️ Image Upload Error: ${friendlyUploadError}`);
-          setSubmitting(false);
-          return; // Stop here, don't proceed to create room
-        }
-      } else {
-        console.log('ℹ️ No image selected, using default fallback');
+        const upload = await adminAPI.uploadImage(imageFile);
+        if (!upload?.url) throw new Error('Image upload did not return a URL');
+        payload.image_url = upload.url;
       }
-
-      console.log('💾 Creating/updating room with data:', roomData);
 
       if (editingId) {
-        await adminAPI.updateRoom(editingId, roomData);
-        console.log('✅ Room updated successfully');
+        await adminAPI.updateRoom(editingId, payload);
+        flash('Room updated successfully');
       } else {
-        await adminAPI.createRoom(roomData);
-        console.log('✅ Room created successfully');
+        await adminAPI.createRoom(payload);
+        flash('Room created successfully');
       }
-      
-      // Refresh rooms and reset form
+
+      setDrawerOpen(false);
       await fetchRooms();
-      resetForm();
-      
-      // Show success message
-      const successMsg = editingId ? '✅ Room updated successfully!' : '✅ Room created successfully!';
-      setSuccess(successMsg);
-      setTimeout(() => setSuccess(null), 3000); // Auto-dismiss after 3 seconds
     } catch (err: any) {
-      console.error('❌ Error saving room:', err);
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      const friendlyError = formatErrorMessage(errorMsg);
-      setError(`❌ Failed to save room: ${friendlyError}`);
+      setError(err?.message || 'Failed to save room');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const deleteRoom = async (roomId: number) => {
-    if (!confirm('Are you sure you want to delete this room?')) return;
-
+  const confirmDelete = async () => {
+    if (deleteId == null) return;
     try {
-      await adminAPI.deleteRoom(roomId);
-      
+      await adminAPI.deleteRoom(deleteId);
+      setDeleteId(null);
+      flash('Room deleted');
       await fetchRooms();
-      setError(null);
     } catch (err: any) {
-      console.error('❌ Error deleting room:', err);
       setError(err?.message || 'Failed to delete room');
+      setDeleteId(null);
     }
   };
 
-  const editRoom = (room: Room) => {
-    setFormData({
-      room_number: room.room_number,
-      room_type: room.room_type,
-      price_per_night: room.price_per_night.toString(),
-      capacity: room.capacity.toString(),
-      amenities: Array.isArray(room.amenities) ? room.amenities.join(', ') : (room.amenities || ''),
-      description: room.description,
-    });
-    setEditingId(room.id);
-    setShowForm(true);
-  };
+  const imageSrc = (room: Room) => room.image_url || null;
 
-  const resetForm = () => {
-    setFormData({
-      room_number: '',
-      room_type: 'STANDARD',
-      price_per_night: '',
-      capacity: '2',
-      amenities: '',
-      description: '',
-    });
-    setImageFile(null);
-    setImageError(null);
-    setEditingId(null);
-    setShowForm(false);
-  };
+  if (loading) return <Spinner label="Loading rooms…" />;
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-forest-900 mb-2">
-            Room Management
-          </h1>
-          <p className="text-gray-600">
-            Create, edit, and manage hotel rooms
-          </p>
+    <div className="space-y-5">
+      <PageHeader
+        title="Room Management"
+        subtitle="Create, edit and track every room in the hotel"
+        action={
+          <button
+            onClick={openCreate}
+            className="flex items-center gap-2 rounded-xl bg-[#C8A96A] px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#B8994A]"
+          >
+            <Plus className="h-4 w-4" />
+            Add Room
+          </button>
+        }
+      />
+
+      {error && <ErrorNote message={error} />}
+      {success && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          {success}
         </div>
-        <button
-          onClick={() => {
-            resetForm();
-            setShowForm(!showForm);
-          }}
-          className="px-6 py-2 bg-gold-500 hover:bg-gold-600 text-white rounded-lg font-medium transition"
-        >
-          {showForm ? '✕ Close' : '+ Add New Room'}
-        </button>
+      )}
+
+      {/* Filters */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {['All', ...ROOM_TYPES].map((t) => (
+            <button
+              key={t}
+              onClick={() => setTypeFilter(t)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                typeFilter === t
+                  ? 'bg-[#0F172A] text-white'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+              }`}
+            >
+              {t === 'All' ? 'All' : t.charAt(0) + t.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search rooms…"
+              className="w-44 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/30"
+            />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 focus:border-[#C8A96A] focus:outline-none"
+          >
+            {STATUS_FILTERS.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <button
+              onClick={() => setView('table')}
+              className={`p-2 transition-colors ${view === 'table' ? 'bg-[#0F172A] text-white' : 'text-slate-400 hover:text-slate-600'}`}
+            >
+              <LayoutList className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => setView('grid')}
+              className={`p-2 transition-colors ${view === 'grid' ? 'bg-[#0F172A] text-white' : 'text-slate-400 hover:text-slate-600'}`}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Error Message */}
-      {error && (
-        <div className="fixed top-4 right-4 z-50 max-w-sm animate-pulse">
-          <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-lg shadow-lg backdrop-blur-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="text-red-500 text-xl mt-0.5">⚠️</div>
-                <div>
-                  <p className="font-semibold text-red-800">{error}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setError(null)}
-                className="text-red-500 hover:text-red-700 transition font-bold text-lg"
-              >
-                ✕
-              </button>
-            </div>
+      {/* Summary strip */}
+      <div className="flex flex-wrap gap-6 text-sm">
+        {[
+          { label: 'Total', val: counts.total, color: 'text-[#0F172A]' },
+          { label: 'Available', val: counts.available, color: 'text-emerald-600' },
+          { label: 'Occupied', val: counts.occupied, color: 'text-slate-600' },
+          { label: 'Reserved', val: counts.reserved, color: 'text-amber-600' },
+          { label: 'Maintenance', val: counts.maintenance, color: 'text-orange-600' },
+        ].map((s) => (
+          <div key={s.label} className="flex items-center gap-1.5">
+            <span className="text-xs text-slate-400">{s.label}</span>
+            <span className={`font-semibold ${s.color}`}>{s.val}</span>
           </div>
-        </div>
-      )}
+        ))}
+      </div>
 
-      {/* Success Message */}
-      {success && (
-        <div className="fixed top-4 right-4 z-50 max-w-sm animate-pulse">
-          <div className="bg-green-50 border-l-4 border-green-500 p-4 rounded-lg shadow-lg backdrop-blur-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="text-green-500 text-xl mt-0.5">✓</div>
-                <div>
-                  <p className="font-semibold text-green-800">{success}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSuccess(null)}
-                className="text-green-500 hover:text-green-700 transition font-bold text-lg"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Form */}
-      {showForm && (
-        <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow p-8">
-          <h2 className="text-xl font-bold text-forest-900 mb-6">
-            {editingId ? 'Edit Room' : 'Create New Room'}
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-semibold text-forest-900 mb-2">
-                Room Number *
-              </label>
-              <input
-                type="text"
-                value={formData.room_number}
-                onChange={(e) => setFormData({ ...formData, room_number: e.target.value })}
-                placeholder="e.g., 101, 102"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 outline-none"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-forest-900 mb-2">
-                Room Type *
-              </label>
-              <select
-                value={formData.room_type}
-                onChange={(e) => setFormData({ ...formData, room_type: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 outline-none"
-              >
-                <option value="STANDARD">Standard</option>
-                <option value="DELUXE">Deluxe</option>
-                <option value="EXECUTIVE">Executive</option>
-                <option value="SUITE">Suite</option>
-                <option value="STUDIO">Studio</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-forest-900 mb-2">
-                Price Per Night (₦) *
-              </label>
-              <input
-                type="number"
-                value={formData.price_per_night}
-                onChange={(e) => setFormData({ ...formData, price_per_night: e.target.value })}
-                placeholder="25000"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 outline-none"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-forest-900 mb-2">
-                Capacity (Guests) *
-              </label>
-              <input
-                type="number"
-                value={formData.capacity}
-                onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
-                min="1"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 outline-none"
-                required
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-forest-900 mb-2">
-                Amenities (comma separated)
-              </label>
-              <input
-                type="text"
-                value={formData.amenities}
-                onChange={(e) => setFormData({ ...formData, amenities: e.target.value })}
-                placeholder="e.g., WiFi, AC, Smart TV, Work Desk"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 outline-none"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-forest-900 mb-2">
-                Description
-              </label>
-              <textarea
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Room description..."
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 outline-none"
-                rows={3}
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-forest-900 mb-2">
-                Room Image (Max 20MB)
-              </label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleImageChange}
-                className={`w-full px-4 py-2 border rounded-lg transition ${
-                  imageError 
-                    ? 'border-red-400 bg-red-50' 
-                    : 'border-gray-300'
-                }`}
-              />
-              {imageError && (
-                <p className="text-sm text-red-600 mt-1 font-medium">{imageError}</p>
-              )}
-              {imageFile && !imageError && (
-                <p className="text-sm text-green-600 mt-1">✓ {imageFile.name} ({(imageFile.size / 1024 / 1024).toFixed(1)}MB)</p>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-6 flex gap-4">
-            <button
-              type="submit"
-              disabled={submitting}
-              className={`px-6 py-2 rounded-lg font-medium transition flex items-center gap-2 ${
-                submitting 
-                  ? 'bg-gray-400 text-gray-600 cursor-not-allowed' 
-                  : 'bg-gold-500 hover:bg-gold-600 text-white'
-              }`}
-            >
-              {submitting ? (
-                <>
-                  <span className="inline-block animate-spin">⟳</span>
-                  Saving...
-                </>
-              ) : (
-                editingId ? 'Update Room' : 'Create Room'
-              )}
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={resetForm}
-              className={`px-6 py-2 rounded-lg font-medium transition ${
-                submitting 
-                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
-                  : 'bg-gray-300 hover:bg-gray-400 text-gray-900'
-              }`}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Rooms List */}
-      {loading ? (
-        <div className="text-center py-12 bg-white rounded-lg">
-          <p className="text-gray-600">Loading rooms...</p>
-        </div>
-      ) : rooms.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-lg">
-          <p className="text-gray-600">No rooms yet. Create your first room!</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {rooms.map((room) => (
-            <div key={room.id} className="bg-white rounded-lg shadow overflow-hidden hover:shadow-lg transition">
-              {room.image_url && (
-                <img
-                  src={room.image_url}
-                  alt={room.room_number}
-                  className="w-full h-48 object-cover"
-                />
-              )}
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-lg font-bold text-forest-900">
-                    Room {room.room_number}
-                  </h3>
-                  <span className={`px-2 py-1 rounded text-xs font-medium ${
-                    room.status === 'AVAILABLE' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                  }`}>
-                    {room.status}
-                  </span>
-                </div>
-                <p className="text-sm text-gray-600 mb-2">{room.room_type}</p>
-                <p className="text-lg font-bold text-gold-500 mb-2">
-                  ₦{room.price_per_night.toLocaleString()}/night
-                </p>
-                <p className="text-sm text-gray-600 mb-4">
-                  👥 Capacity: {room.capacity} guests
-                </p>
-
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => editRoom(room)}
-                    className="flex-1 px-3 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm transition"
+      {/* Table view */}
+      {view === 'table' && (
+        <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-slate-100">
+                  {['Room #', 'Type', 'Capacity', 'Rate / Night', 'Status', 'Actions'].map((h) => (
+                    <th
+                      key={h}
+                      className="whitespace-nowrap px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((room, i) => (
+                  <tr
+                    key={room.id}
+                    className={`group border-b border-slate-50 transition-colors hover:bg-slate-50/70 ${i === filtered.length - 1 ? 'border-none' : ''}`}
                   >
-                    ✎ Edit
+                    <td className="px-5 py-4">
+                      <span className="text-sm font-semibold text-[#0F172A]">{room.room_number}</span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="text-sm text-[#334155]">
+                        {room.room_type.charAt(0) + room.room_type.slice(1).toLowerCase()}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="text-sm text-slate-500">{room.capacity} guests</span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="text-sm font-semibold text-[#0F172A]">
+                        {naira(room.price_per_night)}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <RoomStatusBadge status={room.status} />
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button
+                          onClick={() => openEdit(room)}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 transition-colors hover:bg-slate-200"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-slate-500" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteId(room.id)}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-50 transition-colors hover:bg-red-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {filtered.length === 0 && (
+            <EmptyState title="No rooms match your filters" hint="Try clearing the filters above." />
+          )}
+        </div>
+      )}
+
+      {/* Grid view */}
+      {view === 'grid' && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {filtered.map((room) => (
+            <div
+              key={room.id}
+              className="group overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-shadow hover:shadow-md"
+            >
+              <div className="relative h-40 overflow-hidden bg-slate-100">
+                {imageSrc(room) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={imageSrc(room)!}
+                    alt={`Room ${room.room_number}`}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <BedDouble className="h-8 w-8 text-slate-300" />
+                  </div>
+                )}
+                <div className="absolute left-2.5 top-2.5">
+                  <RoomStatusBadge status={room.status} />
+                </div>
+                <div className="absolute right-2.5 top-2.5 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                  <button
+                    onClick={() => openEdit(room)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 shadow-sm backdrop-blur-sm hover:bg-white"
+                  >
+                    <Pencil className="h-3 w-3 text-slate-600" />
                   </button>
                   <button
-                    onClick={() => deleteRoom(room.id)}
-                    className="flex-1 px-3 py-2 bg-red-500 hover:bg-red-600 text-white rounded text-sm transition"
+                    onClick={() => setDeleteId(room.id)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 shadow-sm backdrop-blur-sm hover:bg-red-50"
                   >
-                    🗑️ Delete
+                    <Trash2 className="h-3 w-3 text-red-400" />
                   </button>
+                </div>
+              </div>
+              <div className="p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-[#0F172A]">Room {room.room_number}</p>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      {room.room_type.charAt(0) + room.room_type.slice(1).toLowerCase()}
+                    </p>
+                  </div>
+                  <p className="text-sm font-semibold text-[#C8A96A]">
+                    {naira(room.price_per_night)}
+                    <span className="text-[10px] font-normal text-slate-400">/night</span>
+                  </p>
+                </div>
+                <div className="mt-2 flex items-center gap-1 text-xs text-slate-400">
+                  <Users className="h-3 w-3" />
+                  <span>{room.capacity} guests max</span>
                 </div>
               </div>
             </div>
           ))}
+          {filtered.length === 0 && (
+            <div className="col-span-full">
+              <EmptyState title="No rooms match your filters" />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Add / edit drawer */}
+      {drawerOpen && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/30" onClick={() => setDrawerOpen(false)} />
+          <div className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-slate-100 bg-white shadow-2xl sm:w-[440px]">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <p className="text-sm font-semibold text-[#0F172A]">
+                  {editingId ? 'Edit Room' : 'Add New Room'}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {editingId ? 'Update the room details' : 'Fill in the details to create a room'}
+                </p>
+              </div>
+              <button
+                onClick={() => setDrawerOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4 text-slate-500" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto p-5">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    Room Number <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    required
+                    value={form.room_number}
+                    onChange={(e) => setForm({ ...form, room_number: e.target.value })}
+                    placeholder="e.g. 101"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/25"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    Room Type <span className="text-red-400">*</span>
+                  </label>
+                  <select
+                    value={form.room_type}
+                    onChange={(e) => setForm({ ...form, room_type: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none"
+                  >
+                    {ROOM_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t.charAt(0) + t.slice(1).toLowerCase()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    Price / Night (₦) <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    value={form.price_per_night}
+                    onChange={(e) => setForm({ ...form, price_per_night: e.target.value })}
+                    placeholder="25000"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/25"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    Capacity <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    value={form.capacity}
+                    onChange={(e) => setForm({ ...form, capacity: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/25"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-medium text-slate-700">Status</label>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none"
+                >
+                  {ROOM_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s.charAt(0) + s.slice(1).toLowerCase()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-medium text-slate-700">Amenities</label>
+                <input
+                  value={form.amenities}
+                  onChange={(e) => setForm({ ...form, amenities: e.target.value })}
+                  placeholder="WiFi, AC, Smart TV, Work Desk"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/25"
+                />
+                <p className="text-xs text-slate-400">Comma-separated</p>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-medium text-slate-700">Description</label>
+                <textarea
+                  rows={3}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="Describe the room…"
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/25"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-medium text-slate-700">Room Image</label>
+                <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-200 p-4 text-sm text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-50">
+                  <Upload className="h-4 w-4 text-slate-400" />
+                  {imageFile ? imageFile.name : 'Choose an image (max 20MB)'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              </div>
+            </form>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-4">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSubmit}
+                disabled={submitting}
+                className="flex items-center gap-2 rounded-xl bg-[#C8A96A] px-5 py-2.5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#B8994A] disabled:opacity-60"
+              >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                {editingId ? 'Save Changes' : 'Create Room'}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Delete confirm */}
+      {deleteId != null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-red-50">
+              <Trash2 className="h-5 w-5 text-red-400" />
+            </div>
+            <h3 className="mb-1 text-base font-semibold text-[#0F172A]">Delete Room</h3>
+            <p className="mb-5 text-sm text-slate-500">
+              Are you sure you want to delete this room? This action cannot be undone.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setDeleteId(null)}
+                className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDelete}
+                className="flex-1 rounded-xl bg-red-500 py-2.5 text-sm font-medium text-white hover:bg-red-600"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

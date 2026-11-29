@@ -17,7 +17,7 @@ import BookingTimeline from '@/components/booking/BookingTimeline';
 import SuccessActions from '@/components/booking/SuccessActions';
 import { buildWhatsAppUrl } from '@/lib/bookingUtils';
 
-const BOOKING_DATES_STORAGE_KEY = 'larami-booking-dates';
+const BOOKING_DATES_STORAGE_KEY = 'kelvina-booking-dates';
 
 export default function BookingPage() {
   const searchParams = useSearchParams();
@@ -321,7 +321,10 @@ export default function BookingPage() {
 
     setCancelling(true);
     try {
-      await bookingsAPI.cancel(bookingResult.booking.id);
+      await bookingsAPI.cancel(bookingResult.booking.id, {
+        email: bookingResult.booking.guest_email,
+        phone: bookingResult.booking.guest_phone,
+      });
       alert('Booking cancelled successfully. You will be redirected to the homepage.');
       router.push('/');
     } catch (error: any) {
@@ -370,7 +373,7 @@ export default function BookingPage() {
         totalAmount: bookingResult.booking.total_price,
         paymentStatus: bookingResult.booking.payment_status || 'PENDING',
         bookingStatus: bookingResult.booking.status || 'PENDING',
-        hotelName: hotel?.name || 'Larami Holiday Hotel',
+        hotelName: hotel?.name || 'Kelvina Holiday Hotel',
         hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
         hotelPhone: hotel?.phone,
         hotelEmail: hotel?.email,
@@ -509,7 +512,7 @@ export default function BookingPage() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Reservation flow</p>
               <h1 className="font-display text-forest-900 text-3xl font-semibold">Complete Your Booking</h1>
-              <p className="mt-2 text-sm text-forest-600">A polished, guided experience for your stay at Larami.</p>
+              <p className="mt-2 text-sm text-forest-600">A polished, guided experience for your stay at Kelvina.</p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-forest-600" aria-label="Booking progress">
               {[{ label: 'Room & dates', active: true }, { label: 'Guest details', active: true }, { label: 'Confirmation', active: false }].map((step, index) => (

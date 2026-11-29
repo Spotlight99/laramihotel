@@ -14,7 +14,11 @@ DEFAULT_IMAGES = {
 class HotelSerializer(serializers.ModelSerializer):
     class Meta:
         model = Hotel
-        fields = ['id', 'name', 'address', 'phone', 'email', 'manager_whatsapp']
+        fields = [
+            'id', 'name', 'address', 'phone', 'email', 'manager_whatsapp',
+            'description', 'star_rating', 'property_type', 'website',
+            'country', 'payment_template', 'brand_color',
+        ]
 
 class RoomSerializer(serializers.ModelSerializer):
     class Meta:

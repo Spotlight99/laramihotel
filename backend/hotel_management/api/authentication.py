@@ -1,81 +1,102 @@
+import logging
+import uuid
+
+import jwt
+from jwt import PyJWKClient
+from jwt.exceptions import PyJWKClientError
+from django.conf import settings
+from django.contrib.auth.models import User
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
-from django.contrib.auth.models import User
-import jwt
-from django.conf import settings
-import logging
 
 logger = logging.getLogger(__name__)
 
-class SupabaseAuthentication(TokenAuthentication):
-    """
-    Supabase JWT authentication.
-    """
-    keyword = 'Bearer'
-    
-    def authenticate(self, request):
-        auth = self._get_authorization_header(request)
-        
-        if not auth:
+# Supabase signs access tokens with an asymmetric key (ES256/RS256) published at
+# the project's JWKS endpoint. The client caches the key set for us.
+_jwks_client = None
+
+
+def _get_jwks_client():
+    global _jwks_client
+    if _jwks_client is None:
+        base = (settings.SUPABASE_URL or "").rstrip("/")
+        if not base:
             return None
-        
-        if len(auth) == 1:
-            msg = 'Invalid token header. No credentials provided.'
-            raise AuthenticationFailed(msg)
-        elif len(auth) > 2:
-            msg = 'Invalid token header. Token string should not contain spaces.'
-            raise AuthenticationFailed(msg)
-        
+        _jwks_client = PyJWKClient(
+            f"{base}/auth/v1/.well-known/jwks.json",
+            cache_keys=True,
+            timeout=10,
+        )
+    return _jwks_client
+
+
+def _decode_token(token):
+    """Verify a Supabase access token and return its claims.
+
+    Raises AuthenticationFailed when the token cannot be trusted.
+    """
+    options = {"require": ["exp", "sub"], "verify_aud": False}
+
+    # Preferred path: verify against the published asymmetric signing key.
+    jwks = _get_jwks_client()
+    if jwks is not None:
         try:
-            token = auth[1].decode()
-        except UnicodeError:
-            msg = 'Invalid token header. Token string should not contain invalid characters.'
-            raise AuthenticationFailed(msg)
-        
-        return self.authenticate_credentials(token)
-    
+            signing_key = jwks.get_signing_key_from_jwt(token)
+        except PyJWKClientError:
+            signing_key = None
+        except Exception as exc:  # network/JSON errors
+            logger.error("Unable to load Supabase JWKS: %s", exc)
+            signing_key = None
+        if signing_key is not None:
+            return jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=["ES256", "RS256"],
+                options=options,
+            )
+
+    # Fallback: legacy projects sign with the shared project JWT secret.
+    secret = getattr(settings, "SUPABASE_JWT_SECRET", "") or ""
+    if secret:
+        return jwt.decode(token, secret, algorithms=["HS256"], options=options)
+
+    raise AuthenticationFailed("Unable to verify token signature")
+
+
+class SupabaseAuthentication(TokenAuthentication):
+    """Authenticate requests carrying a Supabase access token as ``Bearer``.
+
+    The token signature is verified; anonymous/service keys (which carry no
+    ``sub`` claim) are rejected, so only real user sessions are accepted.
+    """
+
+    keyword = "Bearer"
+
     def authenticate_credentials(self, key):
         try:
-            # Decode JWT from Supabase
-            payload = jwt.decode(
-                key,
-                settings.SUPABASE_KEY,
-                algorithms=['HS256'],
-                options={"verify_signature": False}  # For development, set to True in production
-            )
-            
-            user_id = payload.get('sub')
-            email = payload.get('email')
-            
-            if not user_id:
-                raise AuthenticationFailed('Invalid token')
-            
-            # Create or get user
-            user, created = User.objects.get_or_create(
-                username=user_id,
-                defaults={'email': email}
-            )
-            
-            return (user, key)
-        
-        except jwt.DecodeError:
-            raise AuthenticationFailed('Invalid token')
+            payload = _decode_token(key)
         except jwt.ExpiredSignatureError:
-            raise AuthenticationFailed('Token expired')
+            raise AuthenticationFailed("Token expired")
+        except jwt.InvalidTokenError as exc:
+            raise AuthenticationFailed(f"Invalid token: {exc}")
         except AuthenticationFailed:
             raise
-        except Exception as e:
-            logger.error(f'Authentication failed: {str(e)}')
-            raise AuthenticationFailed(f'Authentication failed: {str(e)}')
-    
-    @staticmethod
-    def _get_authorization_header(request):
-        """
-        Return request's 'Authorization:' header, as a two-tuple of
-        (auth_type, auth_string).  Used by TokenAuthentication.
-        """
-        auth = request.META.get('HTTP_AUTHORIZATION', b'')
-        if isinstance(auth, str):
-            # Work around django test client oddness
-            auth = auth.encode(encoding='utf-8')
-        return auth.split()
+        except Exception as exc:
+            logger.error("Authentication failed: %s", exc)
+            raise AuthenticationFailed("Authentication failed")
+
+        user_id = payload.get("sub")
+        if not user_id:
+            raise AuthenticationFailed("Invalid token: missing subject")
+
+        # Supabase user ids are UUIDs; reject anything else outright.
+        try:
+            uuid.UUID(str(user_id))
+        except (ValueError, TypeError):
+            raise AuthenticationFailed("Invalid token: malformed subject")
+
+        email = payload.get("email") or ""
+        user, _ = User.objects.get_or_create(
+            username=str(user_id), defaults={"email": email}
+        )
+        return (user, key)

@@ -9,6 +9,7 @@ from django.urls import reverse
 from .models import Room, Hotel
 from .serializers import RoomSerializer, RoomDetailSerializer, HotelSerializer
 from ..api.authentication import SupabaseAuthentication
+from ..api.permissions import IsManager
 from uuid import uuid4
 
 import os
@@ -22,7 +23,7 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
     queryset = Room.objects.all()
     serializer_class = RoomDetailSerializer
     authentication_classes = [SupabaseAuthentication]
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsManager]
     parser_classes = (JSONParser, MultiPartParser, FormParser)
     
     def get_serializer_class(self):
@@ -44,7 +45,7 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
         )
         serializer.save(hotel=hotel)
     
-    @action(detail=False, methods=['post'], permission_classes=[IsAuthenticated])
+    @action(detail=False, methods=['post'])
     def upload_image(self, request):
         """Upload room image"""
         if 'image' not in request.FILES:
@@ -115,7 +116,7 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
     
-    @action(detail=True, methods=['patch'], permission_classes=[IsAuthenticated])
+    @action(detail=True, methods=['patch'])
     def update_amenities(self, request, pk=None):
         """Update room amenities"""
         try:
@@ -147,7 +148,7 @@ class AdminHotelViewSet(viewsets.ViewSet):
     Requires Supabase authentication.
     """
     authentication_classes = [SupabaseAuthentication]
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsManager]
     parser_classes = (JSONParser,)
     
     def list(self, request):
@@ -167,20 +168,23 @@ class AdminHotelViewSet(viewsets.ViewSet):
             hotel = Hotel.objects.first()
             if not hotel:
                 hotel = Hotel.objects.create(
-                    name=request.data.get('name', 'Larami Holiday Hotel'),
+                    name=request.data.get('name', 'Kelvina Holiday Hotel'),
                     address=request.data.get('address', ''),
                     phone=request.data.get('phone', ''),
                     email=request.data.get('email', ''),
                     manager_whatsapp=request.data.get('manager_whatsapp', '')
                 )
-            else:
-                hotel.name = request.data.get('name', hotel.name)
-                hotel.address = request.data.get('address', hotel.address)
-                hotel.phone = request.data.get('phone', hotel.phone)
-                hotel.email = request.data.get('email', hotel.email)
-                hotel.manager_whatsapp = request.data.get('manager_whatsapp', hotel.manager_whatsapp)
-                hotel.save()
-            
+
+            updatable = [
+                'name', 'address', 'phone', 'email', 'manager_whatsapp',
+                'description', 'star_rating', 'property_type', 'website',
+                'country', 'payment_template', 'brand_color',
+            ]
+            for field in updatable:
+                if field in request.data:
+                    setattr(hotel, field, request.data.get(field))
+            hotel.save()
+
             return Response(
                 HotelSerializer(hotel).data,
                 status=status.HTTP_200_OK

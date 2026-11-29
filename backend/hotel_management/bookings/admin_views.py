@@ -6,6 +6,7 @@ from rest_framework.parsers import JSONParser
 from .models import RoomBooking, Invoice
 from .serializers import RoomBookingSerializer, InvoiceSerializer
 from ..api.authentication import SupabaseAuthentication
+from ..api.permissions import IsManager
 from django.utils import timezone
 
 
@@ -18,14 +19,14 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
     queryset = RoomBooking.objects.all().order_by('-created_at')
     serializer_class = RoomBookingSerializer
     authentication_classes = [SupabaseAuthentication]
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsManager]
     parser_classes = (JSONParser,)
     
     def get_queryset(self):
         """Return all bookings for admin view"""
         return RoomBooking.objects.all().order_by('-created_at')
     
-    @action(detail=True, methods=['patch'], permission_classes=[IsAuthenticated])
+    @action(detail=True, methods=['patch'])
     def confirm_booking(self, request, pk=None):
         """
         Confirm a booking and mark room as unavailable.
@@ -40,18 +41,15 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST
                 )
             
-            # Mark booking as confirmed
+            # Mark booking as confirmed. We deliberately do NOT flip the room's
+            # global status here: availability is date-based, and setting the
+            # room to RESERVED would hide it from every future date.
             booking.status = 'CONFIRMED'
             booking.save()
-            
-            # Mark room as unavailable (occupied/booked)
-            from hotel_management.rooms.models import Room
-            booking.room.status = 'RESERVED'
-            booking.room.save()
-            
+
             return Response({
                 'booking': RoomBookingSerializer(booking).data,
-                'message': 'Booking confirmed and room marked as unavailable',
+                'message': 'Booking confirmed',
                 'room_status': booking.room.status
             }, status=status.HTTP_200_OK)
         
@@ -66,7 +64,7 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
     
-    @action(detail=True, methods=['patch'], permission_classes=[IsAuthenticated])
+    @action(detail=True, methods=['patch'])
     def checkout_guest(self, request, pk=None):
         """
         Mark guest as checked out.
@@ -81,9 +79,9 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST
                 )
             
-            # Mark booking as completed
-            booking.status = 'COMPLETED'
-            booking.checkout_date = timezone.now().date()
+            # Mark booking as checked out (COMPLETED is not a valid booking
+            # status; CHECKED_OUT is).
+            booking.status = 'CHECKED_OUT'
             booking.save()
             
             # Mark room as available again
@@ -108,7 +106,7 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
     
-    @action(detail=True, methods=['patch'], permission_classes=[IsAuthenticated])
+    @action(detail=True, methods=['patch'])
     def cancel_booking(self, request, pk=None):
         """
         Cancel a booking.
@@ -117,7 +115,7 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
         try:
             booking = self.get_object()
             
-            if booking.status in ['COMPLETED', 'CANCELLED']:
+            if booking.status in ['CHECKED_OUT', 'CANCELLED']:
                 return Response(
                     {'error': f'Cannot cancel booking with status: {booking.status}'},
                     status=status.HTTP_400_BAD_REQUEST
@@ -150,7 +148,7 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
     
-    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    @action(detail=False, methods=['get'])
     def statistics(self, request):
         """Get booking statistics for dashboard"""
         total_bookings = RoomBooking.objects.count()

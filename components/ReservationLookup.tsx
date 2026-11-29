@@ -89,7 +89,7 @@ export default function ReservationLookup() {
     }
   };
 
-  const handleCancelBooking = async (bookingId: number) => {
+  const handleCancelBooking = async (bookingId: number, booking: Booking) => {
     if (
       !confirm(
         'Are you sure you want to cancel this reservation? This action cannot be undone. You may be eligible for a refund according to our cancellation policy.'
@@ -100,7 +100,10 @@ export default function ReservationLookup() {
 
     setActionLoading((prev) => ({ ...prev, [bookingId]: true }));
     try {
-      await bookingsAPI.cancel(bookingId);
+      await bookingsAPI.cancel(bookingId, {
+        email: booking.guest_email,
+        phone: booking.guest_phone,
+      });
       alert('Booking cancelled successfully. The booking details have been updated.');
       // Refresh the search to show updated status
       handleSearch(new Event('submit') as any);
@@ -128,7 +131,7 @@ export default function ReservationLookup() {
         totalAmount: booking.total_price,
         paymentStatus: booking.payment_status,
         bookingStatus: booking.status,
-        hotelName: hotel?.name || 'Larami Holiday Hotel',
+        hotelName: hotel?.name || 'Kelvina Holiday Hotel',
         hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
         hotelPhone: hotel?.phone,
         hotelEmail: hotel?.email,
@@ -415,7 +418,7 @@ export default function ReservationLookup() {
                           {/* Cancellation Button */}
                           {(booking.status?.toUpperCase() === 'PENDING' || booking.status?.toUpperCase() === 'CONFIRMED') && (
                             <button
-                              onClick={() => handleCancelBooking(booking.id)}
+                              onClick={() => handleCancelBooking(booking.id, booking)}
                               disabled={actionLoading[booking.id]}
                               className="px-4 py-3 border-2 border-red-500 text-red-600 rounded-lg font-semibold text-sm hover:bg-red-50 transition-colors flex items-center justify-center gap-2 md:col-span-2 disabled:opacity-50"
                             >
@@ -437,7 +440,7 @@ export default function ReservationLookup() {
                             <p>🔑 You are currently checked in. Enjoy your stay!</p>
                           )}
                           {booking.status?.toUpperCase() === 'COMPLETED' && (
-                            <p>✓ Your stay has been completed. Thank you for choosing {hotel?.name || 'Larami Holiday Hotel'}!</p>
+                            <p>✓ Your stay has been completed. Thank you for choosing {hotel?.name || 'Kelvina Holiday Hotel'}!</p>
                           )}
                           {booking.status?.toUpperCase() === 'CANCELLED' && (
                             <p>✗ This reservation has been cancelled.</p>
