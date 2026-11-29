@@ -291,7 +291,7 @@ export default function BookingsManagement() {
                         <BookingStatusBadge status={b.status} />
                       </td>
                       <td className="px-5 py-4">
-                        <button className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 opacity-0 transition-opacity hover:bg-slate-200 group-hover:opacity-100">
+                        <button className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 opacity-100 transition-opacity hover:bg-slate-200 lg:opacity-0 lg:group-hover:opacity-100">
                           <Eye className="h-3.5 w-3.5 text-slate-500" />
                         </button>
                       </td>
