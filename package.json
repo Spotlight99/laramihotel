@@ -1,7 +1,7 @@
 {
-  "name": "larami-holiday-hotel",
+  "name": "kelvina-hotel",
   "version": "1.0.0",
-  "description": "Larami Holiday Hotel - Port Harcourt booking website",
+  "description": "Kelvina Hotel - Port Harcourt booking website",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -11,11 +11,14 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",
+    "clsx": "^2.1.1",
     "html2canvas": "^1.4.1",
     "jspdf": "^2.5.2",
+    "lucide-react": "^1.83.0",
     "next": "^14",
     "react": "^18",
-    "react-dom": "^18"
+    "react-dom": "^18",
+    "recharts": "^2.15.4"
   },
   "devDependencies": {
     "@types/node": "^20",

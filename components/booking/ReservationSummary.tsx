@@ -31,7 +31,7 @@ export default function ReservationSummary({
       <div className="flex items-center justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Reservation summary</p>
-          <h3 className="mt-1 font-display text-xl font-semibold text-forest-900">Your stay at Larami</h3>
+          <h3 className="mt-1 font-display text-xl font-semibold text-forest-900">Your stay at Kelvina</h3>
         </div>
         <span className="rounded-full bg-forest-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-forest-600">
           {nights} night{nights === 1 ? '' : 's'}

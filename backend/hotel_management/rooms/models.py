@@ -16,7 +16,7 @@ ROOM_STATUS = [
 ]
 
 class Hotel(models.Model):
-    name = models.CharField(max_length=255, default='Larami Holiday Hotel')
+    name = models.CharField(max_length=255, default='Kelvina Holiday Hotel')
     address = models.TextField(default='No 10 Chief Chung Street, Aleto Eleme, Rivers State')
     phone = models.CharField(max_length=20)
     email = models.EmailField()

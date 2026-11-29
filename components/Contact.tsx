@@ -31,7 +31,7 @@ export default function Contact() {
 
   // Build WhatsApp message
   const whatsappMsg = encodeURIComponent(
-    `Hello Larami Holiday Hotel,\nI'd like to book a room.\nName: ${form.name || "[Your name]"}\nPhone: ${form.phone || "[Your phone]"}\nCheck-in: ${form.checkin || "[Date]"}\nRoom: ${form.roomType || "[Room type]"}`
+    `Hello Kelvina Holiday Hotel,\nI'd like to book a room.\nName: ${form.name || "[Your name]"}\nPhone: ${form.phone || "[Your phone]"}\nCheck-in: ${form.checkin || "[Date]"}\nRoom: ${form.roomType || "[Room type]"}`
   );
   const whatsappUrl = `https://wa.me/2348146800508t=${whatsappMsg}`;
 

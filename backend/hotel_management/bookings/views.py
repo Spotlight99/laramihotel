@@ -12,18 +12,57 @@ from .serializers import (
     HouseKeepingSerializer
 )
 from hotel_management.rooms.models import Room
+from ..api.permissions import user_is_manager, IsManager
+
+# Fields safe to expose anonymously when checking a room's booked dates.
+PUBLIC_AVAILABILITY_FIELDS = ('id', 'room_id', 'check_in', 'check_out', 'status')
 
 
 class RoomBookingViewSet(viewsets.ModelViewSet):
     serializer_class = RoomBookingSerializer
     permission_classes = [AllowAny]
 
+    # Guests create and read bookings, and use the custom POST actions below.
+    # There is no public update/delete: writes go through manager endpoints or
+    # the explicit, validated actions.
+    http_method_names = ["get", "post", "head", "options"]
+
+    def _is_manager(self):
+        return user_is_manager(self.request.user)
+
     def get_queryset(self):
+        if self._is_manager():
+            return RoomBooking.objects.all()
         if self.request.user.is_authenticated:
             return RoomBooking.objects.filter(
                 guest_id=str(self.request.user.pk)
             )
-        return RoomBooking.objects.all()
+        # A booking id is the guest's reference (used in /reservation?id=…),
+        # so single-booking lookups stay public. Listing does not.
+        if self.action == "retrieve":
+            return RoomBooking.objects.all()
+        room_id = self.request.query_params.get("room_id")
+        if room_id and self.action == "list":
+            return RoomBooking.objects.filter(room_id=room_id)
+        return RoomBooking.objects.none()
+
+    def list(self, request, *args, **kwargs):
+        """Managers see all bookings; guests their own; anonymous callers get
+        a PII-free availability projection for a single room."""
+        if self._is_manager() or request.user.is_authenticated:
+            return super().list(request, *args, **kwargs)
+
+        room_id = request.query_params.get('room_id')
+        if not room_id:
+            return Response(
+                {'error': 'Authentication required'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        bookings = RoomBooking.objects.filter(room_id=room_id).values(
+            *PUBLIC_AVAILABILITY_FIELDS
+        )
+        return Response(list(bookings))
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -265,4 +304,4 @@ class InvoiceViewSet(viewsets.ModelViewSet):
 class HouseKeepingViewSet(viewsets.ModelViewSet):
     queryset = HouseKeeping.objects.all()
     serializer_class = HouseKeepingSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsManager]

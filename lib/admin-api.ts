@@ -67,9 +67,27 @@ export const makeAuthenticatedRequest = async (
   return response;
 };
 
+// Follow DRF pagination links until every page is collected.
+const fetchAllPages = async (endpoint: string): Promise<any[]> => {
+  const items: any[] = [];
+  let next: string | null = endpoint;
+  while (next) {
+    const data: any = await makeAuthenticatedRequest(next);
+    if (Array.isArray(data)) {
+      items.push(...data);
+      next = null;
+    } else {
+      items.push(...(data.results ?? []));
+      next = data.next ?? null;
+    }
+  }
+  return items;
+};
+
 export const adminAPI = {
   // Bookings
   getBookings: () => makeAuthenticatedRequest('/admin/bookings/'),
+  getAllBookings: () => fetchAllPages('/admin/bookings/'),
   getBookingStats: () => makeAuthenticatedRequest('/admin/bookings/statistics/'),
   confirmBooking: (id: number) =>
     makeAuthenticatedRequest(`/admin/bookings/${id}/confirm_booking/`, {
@@ -89,6 +107,7 @@ export const adminAPI = {
 
   // Rooms
   getRooms: () => makeAuthenticatedRequest('/admin/rooms/'),
+  getAllRooms: () => fetchAllPages('/admin/rooms/'),
   createRoom: (data: any) =>
     makeAuthenticatedRequest('/admin/rooms/', {
       method: 'POST',

@@ -93,7 +93,7 @@ export default function ReservationClient() {
       totalAmount: booking.total_price,
       paymentStatus: booking.payment_status,
       bookingStatus: booking.status,
-      hotelName: hotel?.name || 'Larami Holiday Hotel',
+      hotelName: hotel?.name || 'Kelvina Holiday Hotel',
       hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
       hotelPhone: hotel?.phone,
       hotelEmail: hotel?.email,
@@ -113,7 +113,7 @@ export default function ReservationClient() {
   };
 
   const handleContactHotel = () => {
-    const message = `Hello ${hotel?.name || 'Larami Hotel'},%0A%0AI would like assistance with my reservation ${bookingReference}.%0A%0AThank you.`;
+    const message = `Hello ${hotel?.name || 'Kelvina Hotel'},%0A%0AI would like assistance with my reservation ${bookingReference}.%0A%0AThank you.`;
     const phone = hotel?.manager_whatsapp || hotel?.phone || '';
     const url = phone ? `https://wa.me/${phone.replace(/[^0-9]/g, '')}?text=${message}` : `https://wa.me/?text=${message}`;
     if (typeof window !== 'undefined') {

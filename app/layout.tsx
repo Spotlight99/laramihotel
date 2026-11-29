@@ -4,9 +4,9 @@ import { AuthProvider } from "@/lib/authContext";
 
 
 export const metadata: Metadata = {
-  title: "Larami Holiday Hotel | Port Harcourt",
+  title: "Kelvina Holiday Hotel | Port Harcourt",
   description:
-    "Comfortable & Affordable Stay in Port Harcourt. Modern rooms, restaurant, lounge, karaoke club, and premium facilities at Larami Holiday Hotel.",
+    "Comfortable & Affordable Stay in Port Harcourt. Modern rooms, restaurant, lounge, karaoke club, and premium facilities at Kelvina Holiday Hotel.",
 };
 
 export default function RootLayout({

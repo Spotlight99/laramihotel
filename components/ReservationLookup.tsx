@@ -128,7 +128,7 @@ export default function ReservationLookup() {
         totalAmount: booking.total_price,
         paymentStatus: booking.payment_status,
         bookingStatus: booking.status,
-        hotelName: hotel?.name || 'Larami Holiday Hotel',
+        hotelName: hotel?.name || 'Kelvina Holiday Hotel',
         hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
         hotelPhone: hotel?.phone,
         hotelEmail: hotel?.email,
@@ -437,7 +437,7 @@ export default function ReservationLookup() {
                             <p>🔑 You are currently checked in. Enjoy your stay!</p>
                           )}
                           {booking.status?.toUpperCase() === 'COMPLETED' && (
-                            <p>✓ Your stay has been completed. Thank you for choosing {hotel?.name || 'Larami Holiday Hotel'}!</p>
+                            <p>✓ Your stay has been completed. Thank you for choosing {hotel?.name || 'Kelvina Holiday Hotel'}!</p>
                           )}
                           {booking.status?.toUpperCase() === 'CANCELLED' && (
                             <p>✗ This reservation has been cancelled.</p>

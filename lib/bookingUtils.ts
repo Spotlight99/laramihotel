@@ -44,7 +44,7 @@ export function generateWhatsAppMessage({
   checkOut: string;
 }) {
   return [
-    'Hello Larami Hotel,',
+    'Hello Kelvina Hotel,',
     'I have completed payment for my reservation.',
     `Booking Reference: ${bookingReference}`,
     `Guest: ${guestName}`,
@@ -119,7 +119,7 @@ export function prepareReservationData({
     checkOut: bookingDates.checkOut,
     guestCount: formData.number_of_guests || bookingResult?.booking?.number_of_guests || 1,
     specialRequests: formData.special_requests || bookingResult?.booking?.special_requests || '',
-    hotelName: hotel?.name || 'Larami Holiday Hotel',
+    hotelName: hotel?.name || 'Kelvina Holiday Hotel',
     hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
     hotelPhone: hotel?.phone || '',
     hotelEmail: hotel?.email || '',
