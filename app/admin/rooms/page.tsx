@@ -324,7 +324,7 @@ export default function RoomsManagement() {
                       <RoomStatusBadge status={room.status} />
                     </td>
                     <td className="px-5 py-4">
-                      <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                      <div className="flex items-center gap-1 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
                         <button
                           onClick={() => openEdit(room)}
                           className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 transition-colors hover:bg-slate-200"
@@ -374,7 +374,7 @@ export default function RoomsManagement() {
                 <div className="absolute left-2.5 top-2.5">
                   <RoomStatusBadge status={room.status} />
                 </div>
-                <div className="absolute right-2.5 top-2.5 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                <div className="absolute right-2.5 top-2.5 flex gap-1 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
                   <button
                     onClick={() => openEdit(room)}
                     className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 shadow-sm backdrop-blur-sm hover:bg-white"
