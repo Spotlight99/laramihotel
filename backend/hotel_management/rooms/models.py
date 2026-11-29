@@ -15,13 +15,32 @@ ROOM_STATUS = [
     ('RESERVED', 'Reserved'),
 ]
 
+PROPERTY_TYPES = [
+    ('Hotel', 'Hotel'),
+    ('Boutique Hotel', 'Boutique Hotel'),
+    ('Resort', 'Resort'),
+    ('Guest House', 'Guest House'),
+    ('Motel', 'Motel'),
+]
+
+
 class Hotel(models.Model):
     name = models.CharField(max_length=255, default='Kelvina Holiday Hotel')
     address = models.TextField(default='No 10 Chief Chung Street, Aleto Eleme, Rivers State')
     phone = models.CharField(max_length=20)
     email = models.EmailField()
     manager_whatsapp = models.CharField(max_length=20)
-    
+    description = models.TextField(blank=True, default='')
+    star_rating = models.PositiveSmallIntegerField(default=4)
+    property_type = models.CharField(
+        max_length=20, choices=PROPERTY_TYPES, default='Hotel')
+    website = models.CharField(max_length=255, blank=True, default='')
+    country = models.CharField(max_length=100, blank=True, default='Nigeria')
+    payment_template = models.TextField(
+        blank=True,
+        default='Hello! Please use this link to complete your booking payment: {payment_link}')
+    brand_color = models.CharField(max_length=9, blank=True, default='#C8A96A')
+
     class Meta:
         verbose_name_plural = "Hotels"
     

@@ -174,14 +174,17 @@ class AdminHotelViewSet(viewsets.ViewSet):
                     email=request.data.get('email', ''),
                     manager_whatsapp=request.data.get('manager_whatsapp', '')
                 )
-            else:
-                hotel.name = request.data.get('name', hotel.name)
-                hotel.address = request.data.get('address', hotel.address)
-                hotel.phone = request.data.get('phone', hotel.phone)
-                hotel.email = request.data.get('email', hotel.email)
-                hotel.manager_whatsapp = request.data.get('manager_whatsapp', hotel.manager_whatsapp)
-                hotel.save()
-            
+
+            updatable = [
+                'name', 'address', 'phone', 'email', 'manager_whatsapp',
+                'description', 'star_rating', 'property_type', 'website',
+                'country', 'payment_template', 'brand_color',
+            ]
+            for field in updatable:
+                if field in request.data:
+                    setattr(hotel, field, request.data.get(field))
+            hotel.save()
+
             return Response(
                 HotelSerializer(hotel).data,
                 status=status.HTTP_200_OK

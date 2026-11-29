@@ -102,16 +102,36 @@ export default function AdminDashboard() {
     const occupancyRate = totalRooms ? ((occupied / totalRooms) * 100).toFixed(1) : '0.0';
 
     const today = new Date().toISOString().slice(0, 10);
-    const revenue = bookings
-      .filter((b) => ['CONFIRMED', 'CHECKED_IN', 'COMPLETED'].includes(b.status))
+    const now = new Date();
+    const paidStatuses = ['CONFIRMED', 'CHECKED_IN', 'COMPLETED'];
+    const paid = bookings.filter((b) => paidStatuses.includes(b.status));
+
+    const todayRevenue = paid
+      .filter((b) => (b.check_in || '').slice(0, 10) === today)
       .reduce((sum, b) => sum + Number(b.total_price || 0), 0);
+
+    const monthRevenue = paid
+      .filter((b) => {
+        const d = new Date(b.check_in || b.created_at);
+        return (
+          !isNaN(d.getTime()) &&
+          d.getMonth() === now.getMonth() &&
+          d.getFullYear() === now.getFullYear()
+        );
+      })
+      .reduce((sum, b) => sum + Number(b.total_price || 0), 0);
+
+    const monthLabel = now.toLocaleString('en-US', { month: 'long', year: 'numeric' });
 
     const checkIns = bookings.filter((b) => b.check_in === today && b.status === 'CONFIRMED').length;
     const checkOuts = bookings.filter(
       (b) => b.check_out === today && ['CHECKED_IN', 'CONFIRMED'].includes(b.status)
     ).length;
 
-    return { totalRooms, occupied, available, reserved, occupancyRate, revenue, checkIns, checkOuts };
+    return {
+      totalRooms, occupied, available, reserved, occupancyRate,
+      todayRevenue, monthRevenue, monthLabel, checkIns, checkOuts,
+    };
   }, [rooms, bookings]);
 
   const revenueData = useMemo(() => {
@@ -168,11 +188,11 @@ export default function AdminDashboard() {
         <KpiCard title="Occupancy Rate" value={`${stats.occupancyRate}%`} sub={`${stats.occupied} of ${stats.totalRooms} rooms`} icon={Activity} accent={GOLD} />
         <KpiCard title="Available Rooms" value={String(stats.available)} sub={`${stats.reserved} reserved`} icon={BedDouble} accent="#10B981" />
         <KpiCard title="Occupied Rooms" value={String(stats.occupied)} sub="Active guests" icon={Users} accent="#334155" />
-        <KpiCard title="Total Revenue" value={naira(stats.revenue)} sub="Confirmed & completed" icon={Banknote} accent={GOLD} />
+        <KpiCard title="Today's Revenue" value={naira(stats.todayRevenue)} sub="Check-ins today" icon={Banknote} accent={GOLD} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <KpiCard title="Total Rooms" value={String(stats.totalRooms)} sub="All room types" icon={TrendingUp} accent="#8B5CF6" />
+        <KpiCard title="Monthly Revenue" value={naira(stats.monthRevenue)} sub={stats.monthLabel} icon={TrendingUp} accent="#8B5CF6" />
         <KpiCard title="Expected Check-ins" value={String(stats.checkIns)} sub="Today" icon={ArrowUpRight} accent="#10B981" />
         <KpiCard title="Expected Check-outs" value={String(stats.checkOuts)} sub="Today" icon={ArrowDownRight} accent="#F59E0B" />
       </div>
@@ -270,6 +290,44 @@ export default function AdminDashboard() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+        <h3 className="mb-4 text-sm font-semibold text-[#0F172A]">Activity Feed</h3>
+        {recent.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-400">No recent activity</p>
+        ) : (
+          <div className="space-y-4">
+            {recent.slice(0, 6).map((b) => (
+              <div key={`act-${b.id}`} className="flex items-start gap-3">
+                <span
+                  className="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full"
+                  style={{ backgroundColor: GOLD }}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs text-[#0F172A]">
+                    <span className="font-medium">{b.guest_name || 'A guest'}</span>{' '}
+                    <span className="text-slate-500">
+                      {b.status === 'CONFIRMED'
+                        ? 'confirmed a booking for'
+                        : b.status === 'CANCELLED'
+                          ? 'cancelled a booking for'
+                          : b.status === 'CHECKED_IN'
+                            ? 'checked in to'
+                            : b.status === 'CHECKED_OUT' || b.status === 'COMPLETED'
+                              ? 'checked out of'
+                              : 'booked'}
+                    </span>{' '}
+                    Room {b.room?.room_number || '—'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    {formatDate(b.check_in)} → {formatDate(b.check_out)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
