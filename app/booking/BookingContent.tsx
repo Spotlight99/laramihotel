@@ -321,7 +321,10 @@ export default function BookingPage() {
 
     setCancelling(true);
     try {
-      await bookingsAPI.cancel(bookingResult.booking.id);
+      await bookingsAPI.cancel(bookingResult.booking.id, {
+        email: bookingResult.booking.guest_email,
+        phone: bookingResult.booking.guest_phone,
+      });
       alert('Booking cancelled successfully. You will be redirected to the homepage.');
       router.push('/');
     } catch (error: any) {

@@ -225,9 +225,28 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], permission_classes=[AllowAny])
     def cancel(self, request, pk=None):
-        """Cancel a booking. Only PENDING and CONFIRMED bookings can be cancelled."""
+        """Cancel a booking. Only PENDING and CONFIRMED bookings can be cancelled.
+
+        Guests cancel without an account, so a booking id alone must not be
+        enough: the caller has to prove ownership with the booking's email or
+        phone (the same identifiers the lookup/search flow already requires).
+        Managers may cancel any booking.
+        """
         try:
             booking = RoomBooking.objects.get(pk=pk)
+
+            if not user_is_manager(request.user):
+                email = (request.data.get("email") or "").strip().lower()
+                phone = (request.data.get("phone") or "").strip()
+                owns_booking = (
+                    (email and email == (booking.guest_email or "").lower())
+                    or (phone and phone == (booking.guest_phone or "").strip())
+                )
+                if not owns_booking:
+                    return Response(
+                        {"error": "Provide the booking's email or phone to cancel."},
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
 
             # Validate cancellation is allowed
             if booking.status not in ["PENDING", "CONFIRMED"]:

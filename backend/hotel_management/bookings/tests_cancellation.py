@@ -53,8 +53,15 @@ class BookingCancellationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         return response.data['booking'], response.data['invoice']
 
-    def cancel_booking(self, booking_id):
-        return self.client.post(f'{self.booking_url}{booking_id}/cancel/', {}, format='json')
+    def cancel_booking(self, booking_id, email=None, phone=None):
+        booking = RoomBooking.objects.filter(pk=booking_id).first()
+        if email is None and booking is not None:
+            email = booking.guest_email
+        return self.client.post(
+            f'{self.booking_url}{booking_id}/cancel/',
+            {'email': email or '', 'phone': phone or ''},
+            format='json',
+        )
 
     def test_successful_cancellation_updates_status_and_keeps_booking(self):
         booking_data, invoice_data = self.create_booking()
@@ -185,6 +192,18 @@ class BookingCancellationTests(APITestCase):
         response = self.cancel_booking(invalid_id)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(response.data.get('error'), 'Booking not found')
+
+    def test_cancel_without_matching_identity_is_forbidden(self):
+        booking_data, invoice_data = self.create_booking()
+        booking_id = booking_data['id']
+
+        response = self.cancel_booking(
+            booking_id, email='someone-else@example.com', phone=''
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            RoomBooking.objects.get(pk=booking_id).status, 'PENDING'
+        )
 
     def test_booking_integrity_preserved_after_cancellation(self):
         booking_data, invoice_data = self.create_booking(guest_name='Integrity Guest', guest_email='integrity@example.com', guest_phone='+2222222222')
