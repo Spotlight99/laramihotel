@@ -136,14 +136,25 @@ export default function RoomsManagement() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
     setError(null);
+
+    // The submit button is an onClick handler, not a native form submit, so the
+    // inputs' `required` attributes never run. Validate here instead of letting
+    // parseFloat('') become NaN and reach the API as null.
+    const roomNumber = form.room_number.trim();
+    const price = parseFloat(form.price_per_night);
+    const capacity = parseInt(form.capacity, 10);
+    if (!roomNumber) return setError('Enter a room number.');
+    if (!Number.isFinite(price) || price <= 0) return setError('Enter a nightly rate greater than zero.');
+    if (!Number.isFinite(capacity) || capacity < 1) return setError('Enter a capacity of at least 1 guest.');
+
+    setSubmitting(true);
     try {
       const payload: any = {
-        room_number: form.room_number.trim(),
+        room_number: roomNumber,
         room_type: form.room_type,
-        price_per_night: parseFloat(form.price_per_night),
-        capacity: parseInt(form.capacity, 10),
+        price_per_night: price,
+        capacity,
         status: form.status,
         amenities: form.amenities.trim(),
         description: form.description.trim(),
@@ -477,9 +488,10 @@ export default function RoomsManagement() {
                     required
                     type="number"
                     min="0"
+                    step="500"
                     value={form.price_per_night}
                     onChange={(e) => setForm({ ...form, price_per_night: e.target.value })}
-                    placeholder="25000"
+                    placeholder="e.g. 25000"
                     className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/25"
                   />
                 </div>
