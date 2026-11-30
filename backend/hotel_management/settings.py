@@ -137,6 +137,19 @@ SUPABASE_JWT_SECRET = config('SUPABASE_JWT_SECRET', default='')
 MANAGER_WHATSAPP = config('MANAGER_WHATSAPP', default='2348146800508')
 HOTEL_CURRENCY = config('HOTEL_CURRENCY', default='NGN')
 
+# EmailJS Configuration (booking confirmation email).
+# Uses EmailJS's server-side REST API so confirmations are sent reliably even
+# if the guest closes the tab. All four values come from the EmailJS dashboard.
+EMAILJS_SERVICE_ID = config('EMAILJS_SERVICE_ID', default='')
+EMAILJS_TEMPLATE_ID = config('EMAILJS_TEMPLATE_ID', default='')
+EMAILJS_PUBLIC_KEY = config('EMAILJS_PUBLIC_KEY', default='')
+EMAILJS_PRIVATE_KEY = config('EMAILJS_PRIVATE_KEY', default='')
+EMAILJS_API_URL = config(
+    'EMAILJS_API_URL',
+    default='https://api.emailjs.com/api/v1.0/email/send',
+)
+FRONTEND_BASE_URL = config('FRONTEND_BASE_URL', default='https://kelvinahotel.vercel.app')
+
 LOGGING = {
 "version": 1,
 "disable_existing_loggers": False,

@@ -1,3 +1,5 @@
+import threading
+
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -7,6 +9,7 @@ from django.db.models import Q
 from .models import RoomBooking, Invoice, HouseKeeping
 from .services.booking_service import BookingService
 from .services.room_status import sync_room_status
+from .services.email_service import send_booking_confirmation
 from .serializers import (
     RoomBookingSerializer,
     InvoiceSerializer,
@@ -136,6 +139,14 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
 
         invoice = booking.invoice
         sync_room_status(booking.room)
+
+        # Send the confirmation in a background thread so a slow EmailJS call
+        # never delays or fails the booking response.
+        threading.Thread(
+            target=send_booking_confirmation,
+            args=(booking,),
+            daemon=True,
+        ).start()
 
         return Response(
             {
