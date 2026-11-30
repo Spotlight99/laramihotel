@@ -206,7 +206,9 @@ export default function Rooms() {
             {loading ? (
               'Loading rooms...'
             ) : error ? (
-              <span className="text-red-600">⚠️ Unable to load live rooms. Showing sample rooms below.</span>
+              <span className="text-red-600">
+                Unable to load live rooms right now. Showing sample rooms below.
+              </span>
             ) : (
               'Every room is thoughtfully designed for comfort, equipped with modern amenities and reliable 24/7 power.'
             )}

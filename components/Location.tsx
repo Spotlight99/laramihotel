@@ -3,7 +3,7 @@
 import Image from "next/image";
 
 const highlights = [
-  { icon: "�", text: "Accommodation, Suites & Studio Rooms" },
+  { icon: "🛏️", text: "Accommodation, Suites & Studio Rooms" },
   { icon: "🍽️", text: "Full-service Restaurant" },
   { icon: "🎤", text: "Karaoke Club & Lounge" },
   { icon: "✨", text: "Professional Salon Services" },

@@ -6,7 +6,7 @@ export default function Footer() {
           {/* Logo */}
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-gold-400 flex items-center justify-center text-forest-900 font-display font-bold text-sm">
-              LH
+              KH
             </div>
             <div>
               <p className="font-display text-white text-base font-semibold">Kelvina Holiday Hotel</p>

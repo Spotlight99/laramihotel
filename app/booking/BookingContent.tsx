@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
 import { bookingsAPI, roomsAPI, APIValidationError } from '@/lib/api';
 import { parseValidationError } from '@/lib/apiErrorHandler';
@@ -21,8 +21,8 @@ const BOOKING_DATES_STORAGE_KEY = 'kelvina-booking-dates';
 
 export default function BookingPage() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const { user } = useAuth();
+  const [receiptError, setReceiptError] = useState<string | null>(null);
   const { hotel } = useHotelInfo();
 
   const roomId = searchParams.get('room_id');
@@ -30,7 +30,6 @@ export default function BookingPage() {
   const [room, setRoom] = useState<any>(null);
   const [roomLoading, setRoomLoading] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
   const [formData, setFormData] = useState({
     guest_name: '',
     guest_email: user?.email || '',
@@ -308,32 +307,6 @@ export default function BookingPage() {
     }
   };
 
-  const handleCancelBooking = async () => {
-    if (!bookingResult?.booking?.id) return;
-
-    if (
-      !confirm(
-        'Are you sure you want to cancel this reservation? This action cannot be undone. You may be eligible for a refund according to our cancellation policy.'
-      )
-    ) {
-      return;
-    }
-
-    setCancelling(true);
-    try {
-      await bookingsAPI.cancel(bookingResult.booking.id, {
-        email: bookingResult.booking.guest_email,
-        phone: bookingResult.booking.guest_phone,
-      });
-      alert('Booking cancelled successfully. You will be redirected to the homepage.');
-      router.push('/');
-    } catch (error: any) {
-      alert(`Failed to cancel booking: ${error.message}`);
-    } finally {
-      setCancelling(false);
-    }
-  };
-
   const handleVerifyPayment = () => {
     const whatsappUrl = bookingResult?.payment_link || buildWhatsAppUrl(reservationSummary.whatsappMessage, formData.guest_phone || bookingResult?.booking?.guest_phone);
     if (typeof window !== 'undefined') {
@@ -389,7 +362,7 @@ export default function BookingPage() {
         downloadReceiptAsText(receiptData);
       }
     } catch {
-      alert('Failed to generate receipt. Please try again.');
+      setReceiptError('Could not generate the receipt. Please try again.');
     } finally {
       setIsDownloadingReceipt(false);
     }
@@ -477,6 +450,11 @@ export default function BookingPage() {
                     onPrintReservation={handlePrintReservation}
                     isDownloading={isDownloadingReceipt}
                   />
+                  {receiptError && (
+                    <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600">
+                      {receiptError}
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-6 rounded-xl border border-forest-100 bg-forest-50 p-4">

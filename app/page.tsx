@@ -4,6 +4,7 @@ import Rooms        from "@/components/Rooms";
 import Facilities   from "@/components/Facilities";
 import Testimonials from "@/components/Testimonials";
 import Location     from "@/components/Location";
+import Contact      from "@/components/Contact";
 import Footer       from "@/components/Footer";
 import BookingSearch from "@/components/BookingSearch";
 import ReservationLookup from "@/components/ReservationLookup";
@@ -29,6 +30,7 @@ export default function Home() {
       <Facilities />
       <Testimonials />
       <Location />
+      <Contact />
       <Footer />
       <BackToTop />
     </main>

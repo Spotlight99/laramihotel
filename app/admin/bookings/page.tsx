@@ -15,6 +15,7 @@ import clsx from 'clsx';
 import { adminAPI } from '@/lib/admin-api';
 import {
   BookingStatusBadge,
+  PaymentStatusBadge,
   ErrorNote,
   PageHeader,
   Spinner,
@@ -37,6 +38,8 @@ interface Booking {
   check_in: string;
   check_out: string;
   status: string;
+  payment_status: string;
+  amount_paid: number;
   total_price: number;
   created_at: string;
 }
@@ -123,7 +126,10 @@ export default function BookingsManagement() {
   const tabCount = (id: StatusTab) =>
     id === 'all' ? bookings.length : bookings.filter((b) => b.status === id).length;
 
-  const runAction = async (booking: Booking, action: 'confirm' | 'checkout' | 'cancel') => {
+  const runAction = async (
+    booking: Booking,
+    action: 'confirm' | 'checkin' | 'checkout' | 'cancel'
+  ) => {
     if (
       action === 'cancel' &&
       !confirm(`Cancel booking #${booking.id} for ${booking.guest_name}?`)
@@ -134,12 +140,27 @@ export default function BookingsManagement() {
     setActionError(null);
     try {
       if (action === 'confirm') await adminAPI.confirmBooking(booking.id);
+      if (action === 'checkin') await adminAPI.checkInGuest(booking.id);
       if (action === 'checkout') await adminAPI.checkoutGuest(booking.id);
       if (action === 'cancel') await adminAPI.cancelBooking(booking.id);
       await load();
       setSelected(null);
     } catch (err: any) {
       setActionError(err?.message || 'Action failed');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const setPayment = async (booking: Booking, paymentStatus: string) => {
+    setActionLoading(booking.id);
+    setActionError(null);
+    try {
+      await adminAPI.markPaid(booking.id, paymentStatus);
+      await load();
+      setSelected(null);
+    } catch (err: any) {
+      setActionError(err?.message || 'Could not update payment');
     } finally {
       setActionLoading(null);
     }
@@ -288,7 +309,10 @@ export default function BookingsManagement() {
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-5 py-4">
-                        <BookingStatusBadge status={b.status} />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <BookingStatusBadge status={b.status} />
+                          <PaymentStatusBadge status={b.payment_status} />
+                        </div>
                       </td>
                       <td className="px-5 py-4">
                         <button className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 opacity-100 transition-opacity hover:bg-slate-200 lg:opacity-0 lg:group-hover:opacity-100">
@@ -347,8 +371,11 @@ export default function BookingsManagement() {
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto p-5">
-              <div className="flex items-center justify-between">
-                <BookingStatusBadge status={selected.status} />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <BookingStatusBadge status={selected.status} />
+                  <PaymentStatusBadge status={selected.payment_status} />
+                </div>
                 <span className="text-xs text-slate-400">
                   {nightsBetween(selected.check_in, selected.check_out)} night
                   {nightsBetween(selected.check_in, selected.check_out) === 1 ? '' : 's'}
@@ -415,9 +442,22 @@ export default function BookingsManagement() {
                   </div>
                 </div>
                 <div className="flex items-center justify-between border-t border-slate-200 pt-3">
-                  <span className="text-xs text-slate-500">Total Amount</span>
+                  <span className="text-xs text-slate-500">Total (VAT inclusive)</span>
                   <span className="text-base font-bold text-[#0F172A]">
                     {naira(selected.total_price)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-500">Amount Paid</span>
+                  <span
+                    className={clsx(
+                      'text-sm font-semibold',
+                      Number(selected.amount_paid) >= Number(selected.total_price)
+                        ? 'text-emerald-600'
+                        : 'text-slate-600'
+                    )}
+                  >
+                    {naira(selected.amount_paid ?? 0)}
                   </span>
                 </div>
               </div>
@@ -441,6 +481,7 @@ export default function BookingsManagement() {
             </div>
 
             <div className="space-y-2 border-t border-slate-100 p-5">
+              {/* Stay lifecycle */}
               {selected.status === 'PENDING' && (
                 <button
                   onClick={() => runAction(selected, 'confirm')}
@@ -452,13 +493,57 @@ export default function BookingsManagement() {
               )}
               {selected.status === 'CONFIRMED' && (
                 <button
+                  onClick={() => runAction(selected, 'checkin')}
+                  disabled={actionLoading === selected.id}
+                  className="w-full rounded-xl bg-[#C8A96A] py-2.5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#B8994A] disabled:opacity-60"
+                >
+                  {actionLoading === selected.id ? 'Working…' : 'Check In Guest'}
+                </button>
+              )}
+              {selected.status === 'CHECKED_IN' && (
+                <button
                   onClick={() => runAction(selected, 'checkout')}
                   disabled={actionLoading === selected.id}
                   className="w-full rounded-xl bg-[#C8A96A] py-2.5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#B8994A] disabled:opacity-60"
                 >
-                  {actionLoading === selected.id ? 'Working…' : 'Mark as Checked Out'}
+                  {actionLoading === selected.id ? 'Working…' : 'Check Out Guest'}
                 </button>
               )}
+
+              {/* Payment — tracked separately from the stay */}
+              {selected.status !== 'CANCELLED' && (
+                <div className="space-y-1.5 rounded-xl border border-slate-200 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Payment
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { value: 'UNPAID', label: 'Unpaid' },
+                      { value: 'DEPOSIT_PAID', label: 'Deposit' },
+                      { value: 'PAID', label: 'Paid' },
+                      { value: 'REFUNDED', label: 'Refunded' },
+                    ].map((p) => (
+                      <button
+                        key={p.value}
+                        onClick={() => setPayment(selected, p.value)}
+                        disabled={
+                          actionLoading === selected.id ||
+                          selected.payment_status === p.value
+                        }
+                        className={clsx(
+                          'rounded-lg border py-1.5 text-xs font-medium transition-colors disabled:opacity-100',
+                          selected.payment_status === p.value
+                            ? 'border-[#0F172A] bg-[#0F172A] text-white'
+                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        )}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {['PENDING', 'CONFIRMED', 'CHECKED_IN'].includes(selected.status) && (
                 <button
                   onClick={() => runAction(selected, 'cancel')}
