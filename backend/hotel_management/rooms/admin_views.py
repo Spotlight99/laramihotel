@@ -92,10 +92,13 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
             image_file.seek(0)
             file_bytes = image_file.read()
 
+            # storage3 2.x serialises file_options straight into HTTP headers, so
+            # `upsert` must be a string — a bool raises "Header value must be
+            # str or bytes". Filenames are unique UUIDs, so upsert is moot.
             supabase.storage.from_(bucket).upload(
                 filename,
                 file_bytes,
-                {'content-type': image_file.content_type, 'upsert': True},
+                {'content-type': image_file.content_type, 'upsert': 'true'},
             )
 
             file_url = supabase.storage.from_(bucket).get_public_url(filename)
