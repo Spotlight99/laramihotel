@@ -11,7 +11,6 @@ export const checkUserRole = async (userId: string): Promise<string | null> => {
     if (error) {
       // If table doesn't exist or row not found, return null gracefully
       if (error.code === 'PGRST116' || error.code === '42P01') {
-        console.log('ℹ️ User role not found or table missing');
         return null;
       }
       console.error('❌ Error fetching role:', error);
@@ -47,7 +46,6 @@ export const assignRole = async (userId: string, role: 'manager' | 'guest') => {
       return false;
     }
 
-    console.log(`✅ Role '${role}' assigned to user`);
     return true;
   } catch (err) {
     console.error('❌ Error assigning role:', err);

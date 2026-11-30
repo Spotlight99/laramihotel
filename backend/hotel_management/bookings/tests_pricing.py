@@ -43,6 +43,15 @@ class PricingServiceTests(TestCase):
         self.assertEqual(pricing["total"], Decimal("451.50"))
         self.assertIsInstance(pricing["total"], Decimal)
 
+    def test_total_is_vat_inclusive(self):
+        """Prices are VAT-inclusive: total is exactly rate x nights, and the
+        VAT portion is embedded in it (not added on top)."""
+        pricing = calculate_booking_price(self.room, self.check_in, self.check_out)
+
+        self.assertEqual(pricing["total"], Decimal("451.50"))
+        self.assertEqual(pricing["vat_included"], Decimal("31.50"))
+        self.assertLess(pricing["vat_included"], pricing["total"])
+
     def test_calculate_booking_price_handles_one_night(self):
         pricing = calculate_booking_price(
             self.room,

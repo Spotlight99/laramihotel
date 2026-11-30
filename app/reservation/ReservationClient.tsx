@@ -12,6 +12,7 @@ import { generateBookingReference } from '@/lib/bookingUtils';
 interface Booking {
   id: number;
   booking_id?: string;
+  reference?: string;
   guest_name: string;
   guest_email: string;
   guest_phone: string;
@@ -27,6 +28,7 @@ interface Booking {
   status: string;
   payment_status: string;
   total_price: number;
+  amount_paid?: number;
   number_of_nights: number;
   created_at: string;
 }
@@ -41,10 +43,34 @@ const formatDate = (value: string) => {
 export default function ReservationClient() {
   const searchParams = useSearchParams();
   const bookingIdParam = searchParams.get('id') || searchParams.get('booking_id');
+  const emailParam = searchParams.get('email') || '';
+  const phoneParam = searchParams.get('phone') || '';
+
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsProof, setNeedsProof] = useState(false);
+  const [proofEmail, setProofEmail] = useState('');
+  const [proofPhone, setProofPhone] = useState('');
   const { hotel } = useHotelInfo();
+
+  const loadBooking = async (bookingId: number, proof: { email?: string; phone?: string }) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await bookingsAPI.getById(bookingId, proof);
+      setBooking(data);
+      setNeedsProof(false);
+    } catch (err: any) {
+      const message =
+        err?.data?.detail ||
+        err?.data?.error ||
+        'We could not verify this reservation. Check the details and try again.';
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     setBooking(null);
@@ -61,26 +87,42 @@ export default function ReservationClient() {
       return;
     }
 
-    setLoading(true);
-    bookingsAPI.getById(bookingId).then((data) => {
-      setBooking(data);
-    }).catch((err: any) => {
-      console.error('Failed to load booking:', err);
-      const message = err?.message || 'Reservation not found. Please verify your booking reference.';
-      setError(message);
-    }).finally(() => {
-      setLoading(false);
-    });
-  }, [bookingIdParam]);
+    // A booking id alone is guessable, so the API requires the guest's email
+    // or phone as proof of ownership. Use the ones in the link if present,
+    // otherwise ask for them below.
+    if (emailParam || phoneParam) {
+      loadBooking(bookingId, { email: emailParam || undefined, phone: phoneParam || undefined });
+    } else {
+      setNeedsProof(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingIdParam, emailParam, phoneParam]);
 
-  const bookingReference = booking?.booking_id || (booking ? generateBookingReference(booking.id) : '—');
+  const handleVerify = (e: React.FormEvent) => {
+    e.preventDefault();
+    const bookingId = parseInt(bookingIdParam || '', 10);
+    if (Number.isNaN(bookingId)) {
+      setError('Invalid booking reference. Please check the reference and try again.');
+      return;
+    }
+    if (!proofEmail.trim() && !proofPhone.trim()) {
+      setError('Enter the email address or phone number used for this booking.');
+      return;
+    }
+    loadBooking(bookingId, {
+      email: proofEmail.trim() || undefined,
+      phone: proofPhone.trim() || undefined,
+    });
+  };
+
+  const bookingReference = booking?.reference || booking?.booking_id || (booking ? generateBookingReference(booking.id) : '—');
 
   const handleDownloadInvoice = async () => {
     if (!booking) return;
 
     const receiptData: ReceiptData = {
       bookingId: booking.id,
-      invoiceNumber: booking.booking_id || `INV-${booking.id}`,
+      invoiceNumber: booking.reference || booking.booking_id || `KLV-${booking.id}`,
       guestName: booking.guest_name,
       guestEmail: booking.guest_email,
       guestPhone: booking.guest_phone,
@@ -153,7 +195,7 @@ export default function ReservationClient() {
               <div className="animate-pulse rounded-3xl bg-white p-8 shadow-lg" />
             </div>
           </div>
-        ) : error ? (
+        ) : error && !needsProof ? (
           <div className="rounded-3xl border border-white/10 bg-white/95 p-10 shadow-lg">
             <div className="mx-auto max-w-2xl text-center">
               <p className="text-sm font-semibold uppercase tracking-[0.35em] text-gold-500">Reservation Not Found</p>
@@ -174,6 +216,54 @@ export default function ReservationClient() {
                   Clear message
                 </button>
               </div>
+            </div>
+          </div>
+        ) : needsProof ? (
+          <div className="rounded-3xl border border-white/10 bg-white/95 p-10 shadow-lg">
+            <div className="mx-auto max-w-md">
+              <p className="text-sm font-semibold uppercase tracking-[0.35em] text-gold-500">Verify your booking</p>
+              <h2 className="mt-4 text-3xl font-semibold text-forest-900">Confirm it&rsquo;s you</h2>
+              <p className="mt-4 text-sm leading-7 text-forest-600">
+                For your privacy, enter the email address or phone number used for this booking.
+              </p>
+              <form onSubmit={handleVerify} className="mt-8 space-y-4">
+                <div>
+                  <label htmlFor="proof-email" className="block text-xs font-semibold uppercase tracking-[0.2em] text-forest-500">Email</label>
+                  <input
+                    id="proof-email"
+                    type="email"
+                    autoComplete="email"
+                    value={proofEmail}
+                    onChange={(e) => setProofEmail(e.target.value)}
+                    className="mt-2 w-full rounded-xl border border-forest-200 px-4 py-3 text-sm text-forest-900 focus:border-gold-400 focus:outline-none"
+                    placeholder="you@example.com"
+                  />
+                </div>
+                <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-forest-400">
+                  <span className="h-px flex-1 bg-forest-100" />
+                  or
+                  <span className="h-px flex-1 bg-forest-100" />
+                </div>
+                <div>
+                  <label htmlFor="proof-phone" className="block text-xs font-semibold uppercase tracking-[0.2em] text-forest-500">Phone</label>
+                  <input
+                    id="proof-phone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={proofPhone}
+                    onChange={(e) => setProofPhone(e.target.value)}
+                    className="mt-2 w-full rounded-xl border border-forest-200 px-4 py-3 text-sm text-forest-900 focus:border-gold-400 focus:outline-none"
+                    placeholder="+234…"
+                  />
+                </div>
+                {error && <p className="text-sm text-red-600">{error}</p>}
+                <button
+                  type="submit"
+                  className="w-full rounded-full bg-gold-500 px-6 py-3 text-sm font-semibold text-forest-950 transition hover:bg-gold-400"
+                >
+                  View my reservation
+                </button>
+              </form>
             </div>
           </div>
         ) : booking ? (

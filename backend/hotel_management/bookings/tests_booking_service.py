@@ -81,7 +81,7 @@ class BookingServiceTests(TestCase):
         
         # Test: booking status and payment status are correct
         self.assertEqual(booking.status, "PENDING")
-        self.assertEqual(booking.payment_status, "PENDING")
+        self.assertEqual(booking.payment_status, "UNPAID")
 
     def test_booking_service_calculates_pricing_correctly(self):
         """Test 4: Price calculation is accurate"""

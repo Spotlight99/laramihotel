@@ -3,10 +3,6 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
-from hotel_management.rooms.views import debug_rooms
-
-
-
 from django.http import JsonResponse
 
 def home(request):
@@ -27,8 +23,6 @@ urlpatterns = [
 
 if settings.DEBUG:
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
-    # Diagnostic endpoint: development only.
-    urlpatterns += [path("debug/", debug_rooms)]
 
 # Serve media files in all environments (debug and production)
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

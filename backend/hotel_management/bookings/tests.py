@@ -342,7 +342,11 @@ class RoomBookingAPITests(APITestCase):
         )
         booking_id = response1.data['booking']['id']
 
-        lookup_response = self.client.get(f'{self.booking_url}{booking_id}/', format='json')
+        lookup_response = self.client.get(
+            f'{self.booking_url}{booking_id}/',
+            {'email': 'alice@example.com'},
+            format='json',
+        )
         self.assertEqual(lookup_response.status_code, status.HTTP_200_OK)
         self.assertEqual(lookup_response.data['id'], booking_id)
         self.assertEqual(lookup_response.data['guest_name'], 'Alice Lookup')
@@ -372,7 +376,11 @@ class RoomBookingAPITests(APITestCase):
         )
         self.assertEqual(cancel_response.status_code, status.HTTP_200_OK)
 
-        lookup_response = self.client.get(f'{self.booking_url}{booking_id}/', format='json')
+        lookup_response = self.client.get(
+            f'{self.booking_url}{booking_id}/',
+            {'email': 'cancelled@example.com'},
+            format='json',
+        )
         self.assertEqual(lookup_response.status_code, status.HTTP_200_OK)
         self.assertEqual(lookup_response.data['id'], booking_id)
         self.assertEqual(lookup_response.data['status'], 'CANCELLED')
@@ -396,13 +404,17 @@ class RoomBookingAPITests(APITestCase):
 
         booking = RoomBooking.objects.get(pk=booking_id)
         booking.status = 'CONFIRMED'
-        booking.payment_status = 'COMPLETED'
+        booking.payment_status = 'PAID'
         booking.save()
 
-        lookup_response = self.client.get(f'{self.booking_url}{booking_id}/', format='json')
+        lookup_response = self.client.get(
+            f'{self.booking_url}{booking_id}/',
+            {'email': 'confirmed@example.com'},
+            format='json',
+        )
         self.assertEqual(lookup_response.status_code, status.HTTP_200_OK)
         self.assertEqual(lookup_response.data['status'], 'CONFIRMED')
-        self.assertEqual(lookup_response.data['payment_status'], 'COMPLETED')
+        self.assertEqual(lookup_response.data['payment_status'], 'PAID')
 
     def test_retrieve_pending_booking_by_id(self):
         """Test pending bookings remain unchanged on lookup."""
@@ -413,7 +425,11 @@ class RoomBookingAPITests(APITestCase):
         )
         booking_id = create_response.data['booking']['id']
 
-        lookup_response = self.client.get(f'{self.booking_url}{booking_id}/', format='json')
+        lookup_response = self.client.get(
+            f'{self.booking_url}{booking_id}/',
+            {'email': 'pending@example.com'},
+            format='json',
+        )
         self.assertEqual(lookup_response.status_code, status.HTTP_200_OK)
         self.assertEqual(lookup_response.data['status'], 'PENDING')
         self.assertEqual(lookup_response.data['guest_email'], 'pending@example.com')
@@ -428,7 +444,11 @@ class RoomBookingAPITests(APITestCase):
         )
         booking_id = create_response.data['booking']['id']
 
-        lookup_response = self.client.get(f'{self.booking_url}{booking_id}/', format='json')
+        lookup_response = self.client.get(
+            f'{self.booking_url}{booking_id}/',
+            {'email': 'contract@example.com'},
+            format='json',
+        )
         self.assertEqual(lookup_response.status_code, status.HTTP_200_OK)
 
         expected_keys = {
@@ -691,7 +711,7 @@ class RoomBookingIntegrationTests(APITestCase):
         self.assertEqual(booking['guest_email'], 'integration@example.com')
         self.assertEqual(booking['room']['id'], self.room.id)
         self.assertEqual(invoice['booking']['id'], booking['id'])
-        self.assertEqual(invoice['payment_status'], 'PENDING')
+        self.assertEqual(invoice['payment_status'], 'UNPAID')
         self.assertTrue(data['payment_link'].startswith('https://wa.me/'))
 
     def test_search_by_email_returns_matching_bookings(self):
@@ -715,7 +735,10 @@ class RoomBookingIntegrationTests(APITestCase):
         booking_data = self.create_booking(guest_name='Payment Test', guest_email='pay@example.com', guest_phone='+4444444444')
         booking_id = booking_data['booking']['id']
 
-        response = self.client.get(f'{self.booking_url}{booking_id}/payment_link/')
+        response = self.client.get(
+            f'{self.booking_url}{booking_id}/payment_link/',
+            {'email': 'pay@example.com'},
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('payment_link', response.data)
         self.assertIn('total_amount', response.data)
@@ -740,7 +763,7 @@ class RoomBookingIntegrationTests(APITestCase):
 
         booking = RoomBooking.objects.get(pk=booking_id)
         self.assertEqual(booking.status, 'CANCELLED')
-        self.assertEqual(booking.invoice.payment_status, 'CANCELLED')
+        self.assertEqual(booking.invoice.payment_status, 'UNPAID')
         self.assertEqual(Invoice.objects.filter(booking=booking).count(), 1)
 
     def test_cancel_endpoint_returns_404_for_missing_booking(self):

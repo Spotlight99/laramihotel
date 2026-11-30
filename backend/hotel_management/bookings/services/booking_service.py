@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 from ..models import RoomBooking, Invoice, HouseKeeping
 from .availability import check_room_availability, validate_booking_dates
@@ -86,6 +87,7 @@ class BookingService:
             special_requests=special_requests,
             number_of_nights=pricing["nights"],
             total_price=pricing["total"],
+            vat_amount=pricing.get("vat_included", Decimal("0.00")),
         )
 
     @staticmethod

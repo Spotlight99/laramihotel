@@ -193,34 +193,31 @@ export const bookingsAPI = {
     if (phone) params.append('phone', phone);
     
     const url = `${API_BASE_URL}/bookings/search/?${params}`;
-    console.log('📡 Searching bookings:', { url, email });
     
     const res = await makeRequest(url);
     const data = await res.json();
     
-    console.log('✅ Bookings search completed:', { count: data?.length || 0 });
     return data;
   },
 
-  getById: async (id: number, token?: string) => {
-    const url = `${API_BASE_URL}/bookings/${id}/`;
-    console.log('📡 Fetching booking:', { url, id });
-    
+  getById: async (id: number, proof?: { email?: string; phone?: string; token?: string }) => {
+    const params = new URLSearchParams();
+    if (proof?.email) params.append('email', proof.email);
+    if (proof?.phone) params.append('phone', proof.phone);
+    const query = params.toString();
+    const url = `${API_BASE_URL}/bookings/${id}/${query ? `?${query}` : ''}`;
+
     const headers: HeadersInit = {};
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
+    if (proof?.token) {
+      headers.Authorization = `Bearer ${proof.token}`;
     }
-    
+
     const res = await makeRequest(url, { headers });
-    
-    const data = await res.json();
-    console.log('✅ Booking fetched:', { id: data?.id });
-    return data;
+    return res.json();
   },
 
   confirmPayment: async (id: number, token: string) => {
     const url = `${API_BASE_URL}/bookings/${id}/confirm_payment/`;
-    console.log('📡 Confirming payment:', { url, id });
     
     const res = await makeRequest(url, {
       method: 'POST',
@@ -231,13 +228,11 @@ export const bookingsAPI = {
     });
     
     const data = await res.json();
-    console.log('✅ Payment confirmed:', { id });
     return data;
   },
 
   checkIn: async (id: number, token: string) => {
     const url = `${API_BASE_URL}/bookings/${id}/check_in/`;
-    console.log('📡 Checking in booking:', { url, id });
     
     const res = await makeRequest(url, {
       method: 'POST',
@@ -248,13 +243,11 @@ export const bookingsAPI = {
     });
     
     const data = await res.json();
-    console.log('✅ Check-in completed:', { id });
     return data;
   },
 
   checkOut: async (id: number, token: string) => {
     const url = `${API_BASE_URL}/bookings/${id}/check_out/`;
-    console.log('📡 Checking out booking:', { url, id });
     
     const res = await makeRequest(url, {
       method: 'POST',
@@ -265,7 +258,6 @@ export const bookingsAPI = {
     });
     
     const data = await res.json();
-    console.log('✅ Check-out completed:', { id });
     return data;
   },
 
@@ -275,7 +267,6 @@ export const bookingsAPI = {
     token?: string
   ) => {
     const url = `${API_BASE_URL}/bookings/${id}/cancel/`;
-    console.log('📡 Cancelling booking:', { url, id });
 
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
@@ -294,50 +285,49 @@ export const bookingsAPI = {
     });
     
     const data = await res.json();
-    console.log('✅ Booking cancelled:', { id });
     return data;
   },
 
-  getPaymentLink: async (id: number, token?: string) => {
-    const url = `${API_BASE_URL}/bookings/${id}/payment_link/`;
-    console.log('📡 Fetching payment link:', { url, id });
-    
+  getPaymentLink: async (id: number, proof?: { email?: string; phone?: string; token?: string }) => {
+    const params = new URLSearchParams();
+    if (proof?.email) params.append('email', proof.email);
+    if (proof?.phone) params.append('phone', proof.phone);
+    const query = params.toString();
+    const url = `${API_BASE_URL}/bookings/${id}/payment_link/${query ? `?${query}` : ''}`;
+
     const headers: HeadersInit = {};
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    if (proof?.token) {
+      headers['Authorization'] = `Bearer ${proof.token}`;
     }
-    
+
     const res = await makeRequest(url, { headers });
-    const data = await res.json();
-    console.log('✅ Payment link generated:', { id });
-    return data;
+    return res.json();
   },
 
-  getReceipt: async (id: number, token?: string) => {
-    const url = `${API_BASE_URL}/bookings/${id}/receipt/`;
-    console.log('📡 Fetching receipt:', { url, id });
-    
+  getReceipt: async (id: number, proof?: { email?: string; phone?: string; token?: string }) => {
+    const params = new URLSearchParams();
+    if (proof?.email) params.append('email', proof.email);
+    if (proof?.phone) params.append('phone', proof.phone);
+    const query = params.toString();
+    const url = `${API_BASE_URL}/bookings/${id}/receipt/${query ? `?${query}` : ''}`;
+
     const headers: HeadersInit = {};
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    if (proof?.token) {
+      headers['Authorization'] = `Bearer ${proof.token}`;
     }
-    
+
     const res = await makeRequest(url, { headers });
-    const data = await res.json();
-    console.log('✅ Receipt fetched:', { id });
-    return data;
+    return res.json();
   },
 
   getRoomBookings: async (roomId: number) => {
     const url = `${API_BASE_URL}/bookings/?room_id=${roomId}`;
-    console.log('📡 Fetching room bookings:', { url, roomId });
     
     const res = await makeRequest(url);
     const data = await res.json();
     
     // Handle both array and paginated responses
     const bookings = Array.isArray(data) ? data : (data?.results || []);
-    console.log('✅ Room bookings fetched:', { roomId, count: bookings.length });
     return bookings;
   },
 };
@@ -346,7 +336,6 @@ export const bookingsAPI = {
 export const authAPI = {
   signup: async (email: string, password: string, name: string, phone: string) => {
     const url = `${API_BASE_URL}/auth/signup/`;
-    console.log('📡 Signing up user:', { url, email });
     
     const res = await makeRequest(url, {
       method: 'POST',
@@ -355,13 +344,11 @@ export const authAPI = {
     });
     
     const data = await res.json();
-    console.log('✅ Signup successful:', { email });
     return data;
   },
 
   login: async (email: string, password: string) => {
     const url = `${API_BASE_URL}/auth/login/`;
-    console.log('📡 Logging in user:', { url, email });
     
     const res = await makeRequest(url, {
       method: 'POST',
@@ -370,13 +357,11 @@ export const authAPI = {
     });
     
     const data = await res.json();
-    console.log('✅ Login successful:', { email });
     return data;
   },
 
   sendOtp: async (email: string) => {
     const url = `${API_BASE_URL}/auth/send_otp/`;
-    console.log('📡 Sending OTP:', { url, email });
     
     const res = await makeRequest(url, {
       method: 'POST',
@@ -385,13 +370,11 @@ export const authAPI = {
     });
     
     const data = await res.json();
-    console.log('✅ OTP sent:', { email });
     return data;
   },
 
   verifyOtp: async (email: string, token: string) => {
     const url = `${API_BASE_URL}/auth/verify_otp/`;
-    console.log('📡 Verifying OTP:', { url, email });
     
     const res = await makeRequest(url, {
       method: 'POST',
@@ -400,13 +383,11 @@ export const authAPI = {
     });
     
     const data = await res.json();
-    console.log('✅ OTP verified:', { email });
     return data;
   },
 
   refreshToken: async (refreshToken: string) => {
     const url = `${API_BASE_URL}/auth/refresh_token/`;
-    console.log('📡 Refreshing token:', { url });
     
     const res = await makeRequest(url, {
       method: 'POST',
@@ -415,7 +396,6 @@ export const authAPI = {
     });
     
     const data = await res.json();
-    console.log('✅ Token refreshed');
     return data;
   },
 };

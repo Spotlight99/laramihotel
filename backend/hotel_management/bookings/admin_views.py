@@ -1,10 +1,13 @@
+from decimal import Decimal
+
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import JSONParser
-from .models import RoomBooking, Invoice
+from .models import RoomBooking, Invoice, PAYMENT_STATUS
 from .serializers import RoomBookingSerializer, InvoiceSerializer
+from .services.room_status import sync_room_status
 from ..api.authentication import SupabaseAuthentication
 from ..api.permissions import IsManager
 from django.utils import timezone
@@ -47,12 +50,14 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
             booking.status = 'CONFIRMED'
             booking.save()
 
+            room_status = sync_room_status(booking.room)
+
             return Response({
                 'booking': RoomBookingSerializer(booking).data,
                 'message': 'Booking confirmed',
-                'room_status': booking.room.status
+                'room_status': room_status
             }, status=status.HTTP_200_OK)
-        
+
         except RoomBooking.DoesNotExist:
             return Response(
                 {'error': 'Booking not found'},
@@ -63,7 +68,108 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
                 {'error': str(e)},
                 status=status.HTTP_400_BAD_REQUEST
             )
-    
+
+    @action(detail=True, methods=['patch'])
+    def check_in_guest(self, request, pk=None):
+        """Check a confirmed guest in (CONFIRMED -> CHECKED_IN)."""
+        try:
+            booking = self.get_object()
+
+            if booking.status != 'CONFIRMED':
+                return Response(
+                    {'error': f'Cannot check in from status: {booking.status}'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            booking.status = 'CHECKED_IN'
+            booking.save()
+
+            # Log the arrival for housekeeping, but never fail check-in if a
+            # housekeeping row already exists.
+            try:
+                from .services.booking_service import BookingService
+                BookingService.create_housekeeping(booking)
+            except Exception:
+                pass
+
+            room_status = sync_room_status(booking.room)
+
+            return Response({
+                'booking': RoomBookingSerializer(booking).data,
+                'message': 'Guest checked in',
+                'room_status': room_status
+            }, status=status.HTTP_200_OK)
+
+        except RoomBooking.DoesNotExist:
+            return Response(
+                {'error': 'Booking not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+    @action(detail=True, methods=['patch'])
+    def mark_paid(self, request, pk=None):
+        """Record a booking's payment state.
+
+        Accepts ``payment_status`` (UNPAID / DEPOSIT_PAID / PAID / REFUNDED) or
+        the legacy ``paid`` boolean. ``amount_paid`` defaults to the full total
+        for PAID, half for DEPOSIT_PAID, and zero otherwise.
+        """
+        try:
+            booking = self.get_object()
+            total = booking.total_price
+
+            new_status = request.data.get('payment_status')
+            if not new_status:
+                paid = request.data.get('paid', True)
+                new_status = 'PAID' if paid else 'UNPAID'
+
+            valid = {choice[0] for choice in PAYMENT_STATUS}
+            if new_status not in valid:
+                return Response(
+                    {'error': f'Invalid payment_status. Use one of {sorted(valid)}.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            defaults = {
+                'PAID': total,
+                'DEPOSIT_PAID': (total / 2).quantize(Decimal('0.01')),
+                'UNPAID': Decimal('0.00'),
+                'REFUNDED': Decimal('0.00'),
+            }
+            amount_paid = request.data.get('amount_paid', defaults[new_status])
+            try:
+                amount_paid = Decimal(str(amount_paid))
+            except Exception:
+                return Response(
+                    {'error': 'amount_paid must be a number.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            booking.payment_status = new_status
+            booking.amount_paid = amount_paid
+            booking.save(update_fields=['payment_status', 'amount_paid'])
+
+            return Response({
+                'booking': RoomBookingSerializer(booking).data,
+                'message': f'Payment status set to {new_status}.',
+            }, status=status.HTTP_200_OK)
+
+        except RoomBooking.DoesNotExist:
+            return Response(
+                {'error': 'Booking not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
     @action(detail=True, methods=['patch'])
     def checkout_guest(self, request, pk=None):
         """
@@ -83,16 +189,15 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
             # status; CHECKED_OUT is).
             booking.status = 'CHECKED_OUT'
             booking.save()
-            
-            # Mark room as available again
-            from hotel_management.rooms.models import Room
-            booking.room.status = 'AVAILABLE'
-            booking.room.save()
-            
+
+            # Recompute the room's display status from its remaining bookings
+            # rather than assuming AVAILABLE (the room may be booked again).
+            room_status = sync_room_status(booking.room)
+
             return Response({
                 'booking': RoomBookingSerializer(booking).data,
                 'message': 'Guest checked out successfully',
-                'room_status': booking.room.status
+                'room_status': room_status
             }, status=status.HTTP_200_OK)
         
         except RoomBooking.DoesNotExist:
@@ -124,17 +229,14 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
             # Mark booking as cancelled
             booking.status = 'CANCELLED'
             booking.save()
-            
-            # Mark room as available if it was reserved
-            from hotel_management.rooms.models import Room
-            if booking.room.status == 'RESERVED':
-                booking.room.status = 'AVAILABLE'
-                booking.room.save()
-            
+
+            # Recompute the room's status from the bookings that remain.
+            room_status = sync_room_status(booking.room)
+
             return Response({
                 'booking': RoomBookingSerializer(booking).data,
                 'message': 'Booking cancelled successfully',
-                'room_status': booking.room.status
+                'room_status': room_status
             }, status=status.HTTP_200_OK)
         
         except RoomBooking.DoesNotExist:

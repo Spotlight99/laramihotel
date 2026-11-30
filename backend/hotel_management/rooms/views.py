@@ -54,8 +54,11 @@ class RoomViewSet(viewsets.ReadOnlyModelViewSet):
         except ValueError:
             return Response({'error': 'Invalid date format. Use YYYY-MM-DD'}, status=status.HTTP_400_BAD_REQUEST)
         
-        # Get rooms that are available and not booked during this period
-        rooms = Room.objects.filter(status='AVAILABLE')
+        # Availability is decided by date overlap with active bookings, not by
+        # the manual status flag. A room is only taken out of sale when it is
+        # explicitly under maintenance; RESERVED/OCCUPIED are transient labels
+        # and must never hide a room from every future date.
+        rooms = Room.objects.exclude(status='MAINTENANCE')
         
         if room_type:
             rooms = rooms.filter(room_type=room_type)

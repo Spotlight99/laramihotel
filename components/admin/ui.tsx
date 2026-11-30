@@ -57,6 +57,21 @@ export function BookingStatusBadge({ status }: { status: string }) {
   return <Badge tone={meta.tone}>{meta.label}</Badge>;
 }
 
+const PAYMENT_STATUS: Record<string, { label: string; tone: Tone }> = {
+  UNPAID: { label: 'Unpaid', tone: 'red' },
+  DEPOSIT_PAID: { label: 'Deposit Paid', tone: 'amber' },
+  PAID: { label: 'Paid', tone: 'emerald' },
+  REFUNDED: { label: 'Refunded', tone: 'slate' },
+};
+
+export function PaymentStatusBadge({ status }: { status: string }) {
+  const meta = PAYMENT_STATUS[(status || 'UNPAID').toUpperCase()] ?? {
+    label: status || 'Unpaid',
+    tone: 'slate' as Tone,
+  };
+  return <Badge tone={meta.tone}>{meta.label}</Badge>;
+}
+
 // ─── Form fields ──────────────────────────────────────────────────────────────
 const fieldBase =
   'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 outline-none transition focus:border-[#C8A96A] focus:ring-2 focus:ring-[#C8A96A]/25';

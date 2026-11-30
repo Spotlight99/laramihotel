@@ -94,10 +94,20 @@ export const adminAPI = {
       method: 'PATCH',
       body: JSON.stringify({}),
     }),
+  checkInGuest: (id: number) =>
+    makeAuthenticatedRequest(`/admin/bookings/${id}/check_in_guest/`, {
+      method: 'PATCH',
+      body: JSON.stringify({}),
+    }),
   checkoutGuest: (id: number) =>
     makeAuthenticatedRequest(`/admin/bookings/${id}/checkout_guest/`, {
       method: 'PATCH',
       body: JSON.stringify({}),
+    }),
+  markPaid: (id: number, payment_status: string, amount_paid?: number) =>
+    makeAuthenticatedRequest(`/admin/bookings/${id}/mark_paid/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ payment_status, ...(amount_paid != null ? { amount_paid } : {}) }),
     }),
   cancelBooking: (id: number) =>
     makeAuthenticatedRequest(`/admin/bookings/${id}/cancel_booking/`, {
@@ -135,7 +145,6 @@ export const adminAPI = {
   // Hotel Info
   getHotelInfo: () => makeAuthenticatedRequest('/admin/hotel/'),
   updateHotelInfo: (data: any) => {
-    console.log("USING NEW HOTEL ENDPOINT");
     return makeAuthenticatedRequest('/admin/hotel/update_info/', {
       method: 'PATCH',
       body: JSON.stringify(data),

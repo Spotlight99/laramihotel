@@ -1,5 +1,4 @@
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 
 export interface ReceiptData {
   bookingId: number;
@@ -23,128 +22,155 @@ export interface ReceiptData {
   issueDate?: string;
 }
 
+const GOLD: [number, number, number] = [201, 144, 26];
+const FOREST: [number, number, number] = [26, 71, 42];
+const INK: [number, number, number] = [33, 37, 41];
+const MUTED: [number, number, number] = [110, 116, 122];
+const RULE: [number, number, number] = [226, 226, 226];
+
+const naira = (value: number) =>
+  `NGN ${Number(value || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 export const generateReceiptPDF = async (data: ReceiptData) => {
   try {
-    // Create a temporary container for the receipt HTML
-    const container = document.createElement('div');
-    container.style.position = 'absolute';
-    container.style.left = '-9999px';
-    container.style.width = '800px';
-    container.style.padding = '40px';
-    container.style.backgroundColor = '#ffffff';
-    container.style.fontFamily = 'Arial, sans-serif';
+    const doc = new jsPDF('p', 'mm', 'a4');
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 18;
+    const contentWidth = pageWidth - margin * 2;
+    let y = margin;
 
-    // Build the HTML receipt
-    container.innerHTML = `
-      <div style="text-align: center; margin-bottom: 30px;">
-        <h1 style="margin: 0; font-size: 28px; color: #c9901a;">${data.hotelName || 'Kelvina Hotel'}</h1>
-        <p style="margin: 5px 0; font-size: 12px; color: #666;">
-          ${data.hotelAddress || 'Port Harcourt, Nigeria'}
-        </p>
-        <p style="margin: 5px 0; font-size: 12px; color: #666;">
-          ${data.hotelPhone || 'Contact: Hotel'}
-        </p>
-        <hr style="border: none; border-top: 2px solid #c9901a; margin: 20px 0;" />
-      </div>
+    const hotelName = data.hotelName || 'Kelvina Holiday Hotel';
+    const hotelAddress = data.hotelAddress || 'Port Harcourt, Nigeria';
 
-      <div style="text-align: center; margin-bottom: 20px;">
-        <h2 style="margin: 0; font-size: 20px; color: #1a472a;">BOOKING RECEIPT</h2>
-        <p style="margin: 10px 0; font-size: 12px; color: #666;">
-          Issue Date: ${data.issueDate || new Date().toLocaleDateString()}
-        </p>
-      </div>
+    // Header
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(20);
+    doc.setTextColor(...FOREST);
+    doc.text(hotelName, margin, y + 4);
 
-      <div style="margin-bottom: 20px; background-color: #f5f5f5; padding: 15px; border-radius: 5px;">
-        <p style="margin: 5px 0; font-size: 13px;"><strong>Booking ID:</strong> BK${data.bookingId}</p>
-        <p style="margin: 5px 0; font-size: 13px;"><strong>Invoice Number:</strong> ${data.invoiceNumber}</p>
-        <p style="margin: 5px 0; font-size: 13px;"><strong>Status:</strong> ${data.bookingStatus}</p>
-        <p style="margin: 5px 0; font-size: 13px;"><strong>Payment Status:</strong> ${data.paymentStatus}</p>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <h3 style="margin: 0 0 10px 0; font-size: 14px; color: #1a472a; border-bottom: 2px solid #c9901a; padding-bottom: 5px;">
-          GUEST INFORMATION
-        </h3>
-        <p style="margin: 5px 0; font-size: 12px;"><strong>Name:</strong> ${data.guestName}</p>
-        <p style="margin: 5px 0; font-size: 12px;"><strong>Email:</strong> ${data.guestEmail}</p>
-        <p style="margin: 5px 0; font-size: 12px;"><strong>Phone:</strong> ${data.guestPhone}</p>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <h3 style="margin: 0 0 10px 0; font-size: 14px; color: #1a472a; border-bottom: 2px solid #c9901a; padding-bottom: 5px;">
-          ROOM INFORMATION
-        </h3>
-        <p style="margin: 5px 0; font-size: 12px;"><strong>Room Number:</strong> ${data.roomNumber}</p>
-        <p style="margin: 5px 0; font-size: 12px;"><strong>Room Type:</strong> ${data.roomType}</p>
-        <p style="margin: 5px 0; font-size: 12px;"><strong>Price per Night:</strong> ₦${data.pricePerNight.toLocaleString()}</p>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <h3 style="margin: 0 0 10px 0; font-size: 14px; color: #1a472a; border-bottom: 2px solid #c9901a; padding-bottom: 5px;">
-          STAY DATES
-        </h3>
-        <p style="margin: 5px 0; font-size: 12px;"><strong>Check-in Date:</strong> ${data.checkInDate}</p>
-        <p style="margin: 5px 0; font-size: 12px;"><strong>Check-out Date:</strong> ${data.checkOutDate}</p>
-        <p style="margin: 5px 0; font-size: 12px;"><strong>Number of Nights:</strong> ${data.numberOfNights}</p>
-      </div>
-
-      <div style="margin-bottom: 20px; background-color: #f5f5f5; padding: 15px; border-radius: 5px; text-align: right;">
-        <h3 style="margin: 0 0 10px 0; font-size: 16px; color: #1a472a;">TOTAL AMOUNT</h3>
-        <p style="margin: 0; font-size: 24px; font-weight: bold; color: #c9901a;">
-          ₦${data.totalAmount.toLocaleString()}
-        </p>
-      </div>
-
-      <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd;">
-        <p style="margin: 5px 0; font-size: 11px; color: #666;">
-          Thank you for choosing ${data.hotelName || 'Kelvina Hotel'}!
-        </p>
-        <p style="margin: 5px 0; font-size: 11px; color: #666;">
-          For inquiries, please contact us or visit our website.
-        </p>
-        <p style="margin: 10px 0 0 0; font-size: 10px; color: #999;">
-          This receipt is valid only with the original booking confirmation.
-        </p>
-      </div>
-    `;
-
-    document.body.appendChild(container);
-
-    // Convert HTML to Canvas
-    const canvas = await html2canvas(container, {
-      scale: 2,
-      backgroundColor: '#ffffff',
-      logging: false,
-    });
-
-    // Remove temporary container
-    document.body.removeChild(container);
-
-    // Get canvas dimensions
-    const imgWidth = 210; // A4 width in mm
-    const imgHeight = (canvas.height * imgWidth) / canvas.width;
-    const imgData = canvas.toDataURL('image/png');
-
-    // Create PDF
-    const pdf = new jsPDF('p', 'mm', 'a4');
-    pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
-
-    // Calculate pages
-    let height = pdf.internal.pageSize.getHeight();
-    let position = 0;
-
-    while (position < imgHeight) {
-      if (position > 0) {
-        pdf.addPage();
-      }
-      position += height;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(...MUTED);
+    let metaY = y + 10;
+    doc.text(hotelAddress, margin, metaY);
+    if (data.hotelPhone) {
+      metaY += 4;
+      doc.text(data.hotelPhone, margin, metaY);
+    }
+    if (data.hotelEmail) {
+      metaY += 4;
+      doc.text(data.hotelEmail, margin, metaY);
     }
 
-    // Generate filename
-    const filename = `booking-receipt-${data.bookingId}-${Date.now()}.pdf`;
+    // Status pill (right aligned)
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...GOLD);
+    doc.text('BOOKING RECEIPT', pageWidth - margin, y + 4, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...MUTED);
+    doc.text(`Issued ${data.issueDate || new Date().toLocaleDateString()}`, pageWidth - margin, y + 10, { align: 'right' });
 
-    // Download PDF
-    pdf.save(filename);
+    y = Math.max(metaY, y + 10) + 4;
+    doc.setDrawColor(...GOLD);
+    doc.setLineWidth(0.6);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 9;
+
+    // Booking reference band
+    doc.setFillColor(250, 246, 236);
+    doc.roundedRect(margin, y, contentWidth, 18, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text('BOOKING REFERENCE', margin + 5, y + 6);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(...FOREST);
+    doc.text(String(data.invoiceNumber), margin + 5, y + 13.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...INK);
+    doc.text(`Status: ${data.bookingStatus}`, pageWidth - margin - 5, y + 7, { align: 'right' });
+    doc.text(`Payment: ${data.paymentStatus}`, pageWidth - margin - 5, y + 12.5, { align: 'right' });
+    y += 28;
+
+    const sectionTitle = (title: string) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(...FOREST);
+      doc.text(title.toUpperCase(), margin, y);
+      doc.setDrawColor(...RULE);
+      doc.setLineWidth(0.3);
+      doc.line(margin, y + 2, pageWidth - margin, y + 2);
+      y += 8;
+    };
+
+    const row = (label: string, value: string, labelX = margin, valueX = margin + 45) => {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(...MUTED);
+      doc.text(label, labelX, y);
+      doc.setTextColor(...INK);
+      doc.text(value, valueX, y);
+      y += 6;
+    };
+
+    // Two-column guest / room block
+    const colGap = contentWidth / 2;
+    const leftX = margin;
+    const rightX = margin + colGap + 6;
+
+    sectionTitle('Guest information');
+    const guestStartY = y;
+    row('Name', data.guestName, leftX, leftX + 26);
+    row('Email', data.guestEmail, leftX, leftX + 26);
+    row('Phone', data.guestPhone, leftX, leftX + 26);
+    const guestEndY = y;
+
+    y = guestStartY;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...FOREST);
+    doc.text('ROOM INFORMATION', rightX, y - 6);
+    row('Room', `${data.roomNumber} · ${data.roomType}`, rightX, rightX + 26);
+    row('Rate', `${naira(data.pricePerNight)} / night`, rightX, rightX + 26);
+    row('Nights', String(data.numberOfNights), rightX, rightX + 26);
+    y = Math.max(guestEndY, y) + 4;
+
+    sectionTitle('Stay dates');
+    row('Check-in', data.checkInDate, leftX, leftX + 26);
+    row('Check-out', data.checkOutDate, leftX, leftX + 26);
+    y += 2;
+
+    // Total
+    doc.setFillColor(...FOREST);
+    doc.roundedRect(margin, y, contentWidth, 20, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(235, 235, 235);
+    doc.text('TOTAL (VAT INCLUDED)', margin + 6, y + 7.5);
+    doc.setFontSize(15);
+    doc.setTextColor(255, 255, 255);
+    doc.text(naira(data.totalAmount), pageWidth - margin - 6, y + 13.5, { align: 'right' });
+    y += 30;
+
+    // Footer
+    doc.setDrawColor(...RULE);
+    doc.setLineWidth(0.3);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 7;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text(`Thank you for choosing ${hotelName}.`, margin, y);
+    doc.text('This receipt is valid only with the original booking confirmation.', margin, y + 4.5);
+    doc.text(`Reference ${data.invoiceNumber} · Booking #${data.bookingId}`, margin, y + 9);
+
+    const filename = `kelvina-receipt-${data.invoiceNumber || data.bookingId}.pdf`;
+    doc.save(filename);
 
     return { success: true, filename };
   } catch (error: any) {
@@ -156,7 +182,7 @@ export const generateReceiptPDF = async (data: ReceiptData) => {
 export const downloadReceiptAsText = (data: ReceiptData) => {
   try {
     const text = `
-KELVINA HOTEL
+${data.hotelName || 'Kelvina Holiday Hotel'}
 ${data.hotelAddress || 'Port Harcourt, Nigeria'}
 ${data.hotelPhone || ''}
 
@@ -169,8 +195,8 @@ Date: ${data.issueDate || new Date().toLocaleDateString()}
 ─────────────────────────────────────────────────────────────────────
 BOOKING DETAILS
 ─────────────────────────────────────────────────────────────────────
-Booking ID:        BK${data.bookingId}
-Invoice Number:    ${data.invoiceNumber}
+Reference:         ${data.invoiceNumber}
+Booking #:         ${data.bookingId}
 Booking Status:    ${data.bookingStatus}
 Payment Status:    ${data.paymentStatus}
 
@@ -186,7 +212,7 @@ ROOM INFORMATION
 ─────────────────────────────────────────────────────────────────────
 Room Number:       ${data.roomNumber}
 Room Type:         ${data.roomType}
-Price per Night:   ₦${data.pricePerNight.toLocaleString()}
+Price per Night:   ${naira(data.pricePerNight)}
 
 ─────────────────────────────────────────────────────────────────────
 STAY DATES
@@ -196,22 +222,19 @@ Check-out Date:    ${data.checkOutDate}
 Number of Nights:  ${data.numberOfNights}
 
 ═══════════════════════════════════════════════════════════════════════
-                            TOTAL AMOUNT
-                          ₦${data.totalAmount.toLocaleString()}
+                        TOTAL (VAT INCLUDED)
+                          ${naira(data.totalAmount)}
 ═══════════════════════════════════════════════════════════════════════
 
-Thank you for choosing Kelvina Hotel!
-For inquiries, please contact us or visit our website.
-
+Thank you for choosing ${data.hotelName || 'Kelvina Holiday Hotel'}.
 This receipt is valid only with the original booking confirmation.
     `;
 
-    // Create blob and download
     const blob = new Blob([text], { type: 'text/plain' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `booking-receipt-${data.bookingId}-${Date.now()}.txt`;
+    link.download = `kelvina-receipt-${data.invoiceNumber || data.bookingId}.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
