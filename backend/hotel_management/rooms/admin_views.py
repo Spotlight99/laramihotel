@@ -54,9 +54,18 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        # Storage writes require the service-role key: the anon key is blocked
+        # by row-level security on the bucket (403). Fail clearly instead of
+        # silently falling back to the anon key, which can never upload.
+        if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_KEY:
+            return Response(
+                {'error': 'Image storage is not configured on the server.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+
         try:
             image_file = request.FILES['image']
-            
+
             # Validate file size (max 20MB)
             MAX_FILE_SIZE = 20 * 1024 * 1024  # 20MB
             if image_file.size > MAX_FILE_SIZE:
@@ -65,51 +74,38 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
                     {'error': f'Image is too large ({size_mb:.1f}MB). Maximum allowed is 20MB.'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
-            
-            # Generate unique filename
-            file_ext = os.path.splitext(image_file.name)[1]
-            filename = f"{uuid4()}{file_ext}"
-            
-           # Upload to Supabase Storage
-           
-            supabase = create_client(
-               settings.SUPABASE_URL,
-               settings.SUPABASE_SERVICE_KEY or settings.SUPABASE_KEY
-            )
 
+            allowed_types = {'image/jpeg', 'image/png', 'image/webp'}
+            if image_file.content_type not in allowed_types:
+                return Response(
+                    {'error': 'Only JPEG, PNG or WebP images are allowed.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Generate unique filename
+            file_ext = os.path.splitext(image_file.name)[1].lower() or '.jpg'
+            filename = f"{uuid4()}{file_ext}"
+
+            supabase = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_KEY)
             bucket = settings.SUPABASE_STORAGE_BUCKET
 
             image_file.seek(0)
             file_bytes = image_file.read()
-            print("FILE NAME:", image_file.name)
-            print("CONTENT TYPE:", image_file.content_type)
-            print("FILE BYTES TYPE:", type(file_bytes))
-            print("FILE SIZE:", len(file_bytes))
-            print("BUCKET:", bucket)
-            print("Starting Supabase upload...")
-            try:
-                result = supabase.storage.from_(bucket).upload(
-                   filename,
-                   file_bytes,
-                    {
-                       "content-type": image_file.content_type,
-                       "upsert": "true"
-                    }
-                )
-                print("UPLOAD RESULT:", result)
-            except Exception as e:
-                print("SUPASE ERROR:", str(e))
-                raise
-             
+
+            supabase.storage.from_(bucket).upload(
+                filename,
+                file_bytes,
+                {'content-type': image_file.content_type, 'upsert': True},
+            )
 
             file_url = supabase.storage.from_(bucket).get_public_url(filename)
-            
+
             return Response({
                 'url': file_url,
                 'filename': filename,
                 'message': 'Image uploaded successfully'
             }, status=status.HTTP_201_CREATED)
-        
+
         except Exception as e:
             return Response(
                 {'error': f'Upload failed: {str(e)}'},

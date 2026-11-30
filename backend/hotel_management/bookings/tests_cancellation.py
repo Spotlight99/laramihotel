@@ -136,7 +136,7 @@ class BookingCancellationTests(APITestCase):
         self.assertEqual(invoice_after.booking_id, booking_id)
         self.assertEqual(invoice_after.invoice_number, invoice_number_before)
         self.assertEqual(invoice_after.payment_method, invoice_before.payment_method)
-        self.assertEqual(invoice_after.payment_status, 'CANCELLED')
+        self.assertEqual(invoice_after.payment_status, 'UNPAID')
 
     def test_housekeeping_remains_intact_after_cancellation(self):
         booking_data, invoice_data = self.create_booking()

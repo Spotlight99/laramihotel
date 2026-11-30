@@ -202,20 +202,20 @@ export const bookingsAPI = {
     return data;
   },
 
-  getById: async (id: number, token?: string) => {
-    const url = `${API_BASE_URL}/bookings/${id}/`;
-    console.log('📡 Fetching booking:', { url, id });
-    
+  getById: async (id: number, proof?: { email?: string; phone?: string; token?: string }) => {
+    const params = new URLSearchParams();
+    if (proof?.email) params.append('email', proof.email);
+    if (proof?.phone) params.append('phone', proof.phone);
+    const query = params.toString();
+    const url = `${API_BASE_URL}/bookings/${id}/${query ? `?${query}` : ''}`;
+
     const headers: HeadersInit = {};
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
+    if (proof?.token) {
+      headers.Authorization = `Bearer ${proof.token}`;
     }
-    
+
     const res = await makeRequest(url, { headers });
-    
-    const data = await res.json();
-    console.log('✅ Booking fetched:', { id: data?.id });
-    return data;
+    return res.json();
   },
 
   confirmPayment: async (id: number, token: string) => {
@@ -298,34 +298,36 @@ export const bookingsAPI = {
     return data;
   },
 
-  getPaymentLink: async (id: number, token?: string) => {
-    const url = `${API_BASE_URL}/bookings/${id}/payment_link/`;
-    console.log('📡 Fetching payment link:', { url, id });
-    
+  getPaymentLink: async (id: number, proof?: { email?: string; phone?: string; token?: string }) => {
+    const params = new URLSearchParams();
+    if (proof?.email) params.append('email', proof.email);
+    if (proof?.phone) params.append('phone', proof.phone);
+    const query = params.toString();
+    const url = `${API_BASE_URL}/bookings/${id}/payment_link/${query ? `?${query}` : ''}`;
+
     const headers: HeadersInit = {};
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    if (proof?.token) {
+      headers['Authorization'] = `Bearer ${proof.token}`;
     }
-    
+
     const res = await makeRequest(url, { headers });
-    const data = await res.json();
-    console.log('✅ Payment link generated:', { id });
-    return data;
+    return res.json();
   },
 
-  getReceipt: async (id: number, token?: string) => {
-    const url = `${API_BASE_URL}/bookings/${id}/receipt/`;
-    console.log('📡 Fetching receipt:', { url, id });
-    
+  getReceipt: async (id: number, proof?: { email?: string; phone?: string; token?: string }) => {
+    const params = new URLSearchParams();
+    if (proof?.email) params.append('email', proof.email);
+    if (proof?.phone) params.append('phone', proof.phone);
+    const query = params.toString();
+    const url = `${API_BASE_URL}/bookings/${id}/receipt/${query ? `?${query}` : ''}`;
+
     const headers: HeadersInit = {};
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    if (proof?.token) {
+      headers['Authorization'] = `Bearer ${proof.token}`;
     }
-    
+
     const res = await makeRequest(url, { headers });
-    const data = await res.json();
-    console.log('✅ Receipt fetched:', { id });
-    return data;
+    return res.json();
   },
 
   getRoomBookings: async (roomId: number) => {

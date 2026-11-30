@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.db.models import Q
 from .models import RoomBooking, Invoice, HouseKeeping
 from .services.booking_service import BookingService
+from .services.room_status import sync_room_status
 from .serializers import (
     RoomBookingSerializer,
     InvoiceSerializer,
@@ -64,6 +65,40 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
         )
         return Response(list(bookings))
 
+    def _proof_matches(self, booking):
+        """True when the caller supplied the booking's email or phone."""
+        email = (self.request.query_params.get("email")
+                 or self.request.data.get("email") or "").strip().lower()
+        phone = (self.request.query_params.get("phone")
+                 or self.request.data.get("phone") or "").strip()
+        return bool(
+            (email and email == (booking.guest_email or "").lower())
+            or (phone and phone == (booking.guest_phone or "").strip())
+        )
+
+    def _can_view(self, booking):
+        if self._is_manager():
+            return True
+        if (self.request.user.is_authenticated
+                and str(booking.guest_id) == str(self.request.user.pk)):
+            return True
+        return self._proof_matches(booking)
+
+    def retrieve(self, request, *args, **kwargs):
+        """Single-booking lookup.
+
+        A booking id is guessable (sequential integers), so an anonymous
+        caller must also prove ownership with the booking's email or phone.
+        Managers and the booking's own account holder always see it.
+        """
+        booking = self.get_object()
+        if not self._can_view(booking):
+            return Response(
+                {"error": "Provide the booking's email or phone to view it."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return Response(self.get_serializer(booking).data)
+
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
@@ -100,6 +135,7 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
         )
 
         invoice = booking.invoice
+        sync_room_status(booking.room)
 
         return Response(
             {
@@ -140,15 +176,25 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"], permission_classes=[AllowAny])
     def payment_link(self, request, pk=None):
-        """Generate WhatsApp payment link for a booking"""
+        """Generate the WhatsApp payment link for a booking.
+
+        The message embeds the guest's name, email and phone, so an anonymous
+        caller must prove ownership (email or phone) like the retrieve action.
+        """
         try:
             booking = RoomBooking.objects.get(pk=pk)
-            
+
+            if not self._can_view(booking):
+                return Response(
+                    {"error": "Provide the booking's email or phone to view it."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
             # Get or create invoice
             invoice = BookingService.create_invoice(booking)
-            
+
             payment_link = self._generate_whatsapp_link(booking, invoice)
-            
+
             return Response({
                 "payment_link": payment_link,
                 "booking_id": booking.id,
@@ -164,13 +210,15 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
     def confirm_payment(self, request, pk=None):
         booking = self.get_object()
 
-        booking.payment_status = "COMPLETED"
-        booking.status = "CONFIRMED"
+        booking.payment_status = "PAID"
+        booking.amount_paid = booking.total_price
+        if booking.status == "PENDING":
+            booking.status = "CONFIRMED"
         booking.save()
 
         if hasattr(booking, "invoice"):
             invoice = booking.invoice
-            invoice.payment_status = "COMPLETED"
+            invoice.payment_status = "PAID"
             invoice.payment_date = timezone.now()
             invoice.save()
 
@@ -195,6 +243,7 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
         booking.save()
 
         BookingService.create_housekeeping(booking)
+        sync_room_status(booking.room)
 
         return Response(
             {
@@ -207,8 +256,16 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
     def check_out(self, request, pk=None):
         booking = self.get_object()
 
+        if booking.status != "CHECKED_IN":
+            return Response(
+                {"error": "Only checked-in bookings can be checked out"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         booking.status = "CHECKED_OUT"
         booking.save()
+
+        sync_room_status(booking.room)
 
         if hasattr(booking, "housekeeping"):
             housekeeping = booking.housekeeping
@@ -262,11 +319,17 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
             booking.status = "CANCELLED"
             booking.save()
 
-            # Update invoice if exists
+            # Update invoice if exists. "CANCELLED" is a stay status, not a
+            # payment status: a cancelled booking that had money paid is
+            # refunded, otherwise it simply stays unpaid.
             if hasattr(booking, "invoice"):
                 invoice = booking.invoice
-                invoice.payment_status = "CANCELLED"
+                invoice.payment_status = (
+                    "REFUNDED" if booking.amount_paid and booking.amount_paid > 0 else "UNPAID"
+                )
                 invoice.save()
+
+            sync_room_status(booking.room)
 
             return Response(
                 {
@@ -284,12 +347,13 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
     def _generate_whatsapp_link(booking, invoice):
         hotel = booking.room.hotel
         manager_whatsapp = (
-            hotel.manager_whatsapp.replace("+", "")
+            (hotel.manager_whatsapp or "")
+            .replace("+", "")
             .replace(" ", "")
-            .replace(" ", "")
+            .replace("-", "")
         )
 
-        message = f"""
+        default_message = f"""
 *{hotel.name} - Booking Confirmation*
 
 Guest: {booking.guest_name}
@@ -303,6 +367,33 @@ Invoice: {invoice.invoice_number}
 
 Please confirm this booking.
 """
+
+        # A manager can customise the message in the admin portal. When they
+        # have, honour their wording with placeholder substitution; otherwise
+        # fall back to the built-in confirmation text.
+        template = (getattr(hotel, "payment_template", "") or "").strip()
+        if template:
+            values = {
+                "hotel_name": hotel.name,
+                "guest_name": booking.guest_name,
+                "guest_email": booking.guest_email,
+                "guest_phone": booking.guest_phone,
+                "room": booking.room.room_number,
+                "check_in": str(booking.check_in),
+                "check_out": str(booking.check_out),
+                "nights": str(booking.number_of_nights),
+                "total": f"₦{booking.total_price}",
+                "invoice": invoice.invoice_number,
+                "booking_reference": invoice.invoice_number,
+                # No card gateway is connected, so a "{payment_link}" slot
+                # falls back to the reference the guest quotes when paying.
+                "payment_link": invoice.invoice_number,
+            }
+            message = template
+            for key, value in values.items():
+                message = message.replace("{" + key + "}", str(value))
+        else:
+            message = default_message
 
         return (
             f"https://wa.me/{manager_whatsapp}"

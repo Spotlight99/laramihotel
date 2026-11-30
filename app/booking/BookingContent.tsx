@@ -15,7 +15,7 @@ import ReservationSummary from '@/components/booking/ReservationSummary';
 import PaymentInstructions from '@/components/booking/PaymentInstructions';
 import BookingTimeline from '@/components/booking/BookingTimeline';
 import SuccessActions from '@/components/booking/SuccessActions';
-import { buildWhatsAppUrl } from '@/lib/bookingUtils';
+import { buildWhatsAppUrl, formatDate } from '@/lib/bookingUtils';
 
 const BOOKING_DATES_STORAGE_KEY = 'kelvina-booking-dates';
 
@@ -360,7 +360,10 @@ export default function BookingPage() {
 
       const receiptData: ReceiptData = {
         bookingId: bookingResult.booking.id,
-        invoiceNumber: bookingResult.invoice?.invoice_number || `INV-${bookingResult.booking.id}`,
+        invoiceNumber:
+          bookingResult.booking.reference ||
+          bookingResult.invoice?.invoice_number ||
+          `KLV-${bookingResult.booking.id}`,
         guestName: bookingResult.booking.guest_name,
         guestEmail: bookingResult.booking.guest_email,
         guestPhone: bookingResult.booking.guest_phone,
@@ -371,7 +374,7 @@ export default function BookingPage() {
         numberOfNights,
         pricePerNight: bookingResult.booking.room.price_per_night,
         totalAmount: bookingResult.booking.total_price,
-        paymentStatus: bookingResult.booking.payment_status || 'PENDING',
+        paymentStatus: bookingResult.booking.payment_status || 'UNPAID',
         bookingStatus: bookingResult.booking.status || 'PENDING',
         hotelName: hotel?.name || 'Kelvina Holiday Hotel',
         hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',

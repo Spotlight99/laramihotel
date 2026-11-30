@@ -1,33 +1,59 @@
 'use client';
 
-export const TAX_RATE = 0.075;
+// Nigeria VAT is 7.5%. Room rates are quoted VAT-INCLUSIVE, so the guest pays
+// exactly rate x nights and the VAT is a portion embedded in that total (shown
+// on receipts as "includes VAT"). The backend is the single source of truth for
+// money; these helpers only mirror the same rule for display.
+export const VAT_RATE = 0.075;
 
 export function calculateNights(checkIn: string, checkOut: string) {
   if (!checkIn || !checkOut) return 0;
 
-  const start = new Date(checkIn);
-  const end = new Date(checkOut);
+  const start = parseDateOnly(checkIn);
+  const end = parseDateOnly(checkOut);
 
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0;
+  if (!start || !end) return 0;
 
   return Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+}
+
+/**
+ * Parse a 'YYYY-MM-DD' date string as a *local* date. `new Date('2026-12-05')`
+ * is parsed as UTC midnight, which renders as the previous day anywhere west of
+ * UTC — the off-by-one bug. Appending a time keeps it in local time.
+ */
+export function parseDateOnly(value: string): Date | null {
+  if (!value) return null;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value;
+  const parsed = new Date(dateOnly);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function formatDate(value: string) {
+  const parsed = parseDateOnly(value);
+  if (!parsed) return value || '—';
+  return parsed.toLocaleDateString('en-NG', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 export function calculateSubtotal(pricePerNight: number, nights: number) {
   return Math.max(0, pricePerNight * nights);
 }
 
-export function calculateTaxes(subtotal: number, taxRate = TAX_RATE) {
-  return subtotal * taxRate;
+/** The VAT portion embedded in a VAT-inclusive total (display only). */
+export function calculateVatIncluded(total: number, vatRate = VAT_RATE) {
+  return total - total / (1 + vatRate);
 }
 
-export function calculateGrandTotal(subtotal: number, taxes: number) {
-  return subtotal + taxes;
-}
-
-export function generateBookingReference(id?: number | string, prefix = 'LAR') {
-  if (id === undefined || id === null || id === '') return `${prefix}-2026-0001`;
-  return `${prefix}-2026-${String(id).padStart(4, '0')}`;
+export function generateBookingReference(id?: number | string, prefix = 'KLV') {
+  // Prefer the server-issued random reference. This fallback is only used when
+  // a booking has no reference yet (e.g. an optimistic preview).
+  if (id === undefined || id === null || id === '') return `${prefix}-000000`;
+  return `${prefix}-${String(id).padStart(6, '0')}`;
 }
 
 export function generateWhatsAppMessage({
@@ -58,8 +84,7 @@ export function generateWhatsAppMessage({
 
 export function formatReservationDates(checkIn: string, checkOut: string) {
   if (!checkIn || !checkOut) return 'Dates pending';
-
-  return `${checkIn} to ${checkOut}`;
+  return `${formatDate(checkIn)} to ${formatDate(checkOut)}`;
 }
 
 export function formatCurrency(amount: number) {
@@ -94,22 +119,34 @@ export function prepareReservationData({
 }) {
   const nights = calculateNights(bookingDates.checkIn, bookingDates.checkOut);
   const roomRate = room?.price_per_night || bookingResult?.booking?.room?.price_per_night || 0;
-  const subtotal = calculateSubtotal(roomRate, nights);
-  const taxes = calculateTaxes(subtotal);
-  const total = calculateGrandTotal(subtotal, taxes);
-  const bookingReference = generateBookingReference(bookingResult?.booking?.id);
+
+  // Prefer the server's authoritative total once the booking exists; fall back
+  // to the local VAT-inclusive calculation for the pre-submit preview.
+  const serverTotal = bookingResult?.booking?.total_price;
+  const total = serverTotal !== undefined && serverTotal !== null
+    ? Number(serverTotal)
+    : calculateSubtotal(roomRate, nights);
+
+  const serverVat = bookingResult?.booking?.vat_amount;
+  const vatIncluded = serverVat !== undefined && serverVat !== null
+    ? Number(serverVat)
+    : calculateVatIncluded(total);
+
+  const bookingReference =
+    bookingResult?.booking?.reference ||
+    generateBookingReference(bookingResult?.booking?.id);
 
   return {
     nights,
-    subtotal,
-    taxes,
+    subtotal: total, // VAT-inclusive: the subtotal IS what the guest pays
+    vatIncluded,
     total,
     bookingReference,
     roomRate,
     bookingId: bookingResult?.booking?.id,
     invoiceNumber: bookingResult?.invoice?.invoice_number || `INV-${bookingResult?.booking?.id || '0000'}`,
     status: bookingResult?.booking?.status || 'PENDING',
-    paymentStatus: bookingResult?.booking?.payment_status || 'PENDING',
+    paymentStatus: bookingResult?.booking?.payment_status || 'UNPAID',
     guestName: formData.guest_name || bookingResult?.booking?.guest_name || 'Guest',
     guestEmail: formData.guest_email || bookingResult?.booking?.guest_email || '',
     guestPhone: formData.guest_phone || bookingResult?.booking?.guest_phone || '',

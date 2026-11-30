@@ -5,7 +5,7 @@ import BookingTimeline from '@/components/booking/BookingTimeline';
 import ReservationSummary from '@/components/booking/ReservationSummary';
 import PaymentInstructions from '@/components/booking/PaymentInstructions';
 import SuccessActions from '@/components/booking/SuccessActions';
-import { calculateNights, calculateSubtotal, calculateTaxes, formatCurrency, generateBookingReference } from '@/lib/bookingUtils';
+import { calculateNights, formatDate, generateBookingReference } from '@/lib/bookingUtils';
 
 interface HotelInfo {
   name?: string;
@@ -18,6 +18,7 @@ interface HotelInfo {
 interface Booking {
   id: number;
   booking_id?: string;
+  reference?: string;
   guest_name: string;
   guest_email: string;
   guest_phone: string;
@@ -33,6 +34,8 @@ interface Booking {
   status: string;
   payment_status: string;
   total_price: number;
+  amount_paid?: number;
+  vat_amount?: number;
   number_of_nights: number;
   number_of_guests?: number;
   created_at: string;
@@ -57,8 +60,14 @@ const getStatusLabel = (status: string) => {
     case 'checked_in':
     case 'checked in':
       return 'Checked in';
+    case 'checked_out':
+    case 'checked out':
+      return 'Checked out';
     case 'completed':
       return 'Completed';
+    case 'no_show':
+    case 'no show':
+      return 'No show';
     case 'pending':
       return 'Pending';
     default:
@@ -67,10 +76,20 @@ const getStatusLabel = (status: string) => {
 };
 
 const getPaymentBadge = (paymentStatus: string) => {
-  const normalized = paymentStatus?.toLowerCase();
-  if (normalized === 'paid' || normalized === 'completed') return 'Paid';
-  if (normalized === 'pending' || normalized === 'unpaid') return 'Pending';
-  return paymentStatus || 'Pending';
+  switch (paymentStatus?.toUpperCase()) {
+    case 'PAID':
+      return 'Paid';
+    case 'DEPOSIT_PAID':
+      return 'Deposit paid';
+    case 'REFUNDED':
+      return 'Refunded';
+    case 'UNPAID':
+    case '':
+    case undefined:
+      return 'Payment due';
+    default:
+      return paymentStatus;
+  }
 };
 
 export default function GuestDashboard({
@@ -82,11 +101,13 @@ export default function GuestDashboard({
   onEmailHotel,
   isDownloading = false,
 }: GuestDashboardProps) {
-  const bookingReference = booking.booking_id || generateBookingReference(booking.id);
+  const bookingReference = booking.reference || booking.booking_id || generateBookingReference(booking.id);
   const nights = booking.number_of_nights || calculateNights(booking.check_in, booking.check_out);
-  const subtotal = calculateSubtotal(booking.room.price_per_night, nights);
-  const taxes = calculateTaxes(subtotal);
   const guestCount = booking.number_of_guests ?? 1;
+  const total = Number(booking.total_price) || 0;
+  const amountPaid = Number(booking.amount_paid) || 0;
+  const isPaid = ['PAID', 'DEPOSIT_PAID'].includes((booking.payment_status || '').toUpperCase());
+  const amountDue = Math.max(0, total - amountPaid);
 
   return (
     <section className="space-y-8">
@@ -113,7 +134,7 @@ export default function GuestDashboard({
               </div>
               <div className="rounded-2xl bg-forest-50 p-5">
                 <p className="text-xs uppercase tracking-[0.3em] text-forest-500">Stay dates</p>
-                <p className="mt-2 text-lg font-semibold text-forest-900">{booking.check_in} ↔ {booking.check_out}</p>
+                <p className="mt-2 text-lg font-semibold text-forest-900">{formatDate(booking.check_in)} ↔ {formatDate(booking.check_out)}</p>
                 <p className="mt-1 text-sm text-forest-600">{nights} night{nights === 1 ? '' : 's'}</p>
                 <p className="mt-2 text-sm text-forest-600">Room {booking.room.room_number} • {booking.room.room_type}</p>
               </div>
@@ -165,12 +186,12 @@ export default function GuestDashboard({
                 <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Next steps</p>
                 <h3 className="mt-2 text-2xl font-semibold text-forest-900">Keep your reservation moving</h3>
               </div>
-              <span className="rounded-full bg-forest-100 px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-forest-700">{booking.payment_status === 'paid' ? 'Payment confirmed' : 'Action required'}</span>
+              <span className="rounded-full bg-forest-100 px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-forest-700">{isPaid ? 'Payment confirmed' : 'Action required'}</span>
             </div>
 
             <div className="mt-6 space-y-4">
               <PaymentInstructions
-                amountDue={Math.max(0, booking.total_price - (booking.payment_status === 'paid' ? booking.total_price : 0))}
+                amountDue={amountDue}
                 bookingReference={bookingReference}
               />
               <SuccessActions
