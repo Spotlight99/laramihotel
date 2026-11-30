@@ -84,6 +84,7 @@ export default function BookingsManagement() {
   const [statusFilter, setStatusFilter] = useState<StatusTab>('all');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Booking | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
 
   const load = async () => {
     try {
@@ -130,12 +131,6 @@ export default function BookingsManagement() {
     booking: Booking,
     action: 'confirm' | 'checkin' | 'checkout' | 'cancel'
   ) => {
-    if (
-      action === 'cancel' &&
-      !confirm(`Cancel booking #${booking.id} for ${booking.guest_name}?`)
-    ) {
-      return;
-    }
     setActionLoading(booking.id);
     setActionError(null);
     try {
@@ -145,6 +140,7 @@ export default function BookingsManagement() {
       if (action === 'cancel') await adminAPI.cancelBooking(booking.id);
       await load();
       setSelected(null);
+      setConfirmingCancel(false);
     } catch (err: any) {
       setActionError(err?.message || 'Action failed');
     } finally {
@@ -258,7 +254,10 @@ export default function BookingsManagement() {
                   {pageItems.map((b, i) => (
                     <tr
                       key={b.id}
-                      onClick={() => setSelected(b)}
+                      onClick={() => {
+                        setSelected(b);
+                        setConfirmingCancel(false);
+                      }}
                       className={clsx(
                         'group cursor-pointer border-b border-slate-50 transition-colors hover:bg-slate-50/70',
                         i === pageItems.length - 1 && 'border-none'
@@ -355,7 +354,13 @@ export default function BookingsManagement() {
       {/* Detail drawer */}
       {selected && (
         <>
-          <div className="fixed inset-0 z-40 bg-black/30" onClick={() => setSelected(null)} />
+          <div
+            className="fixed inset-0 z-40 bg-black/30"
+            onClick={() => {
+              setSelected(null);
+              setConfirmingCancel(false);
+            }}
+          />
           <div className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-slate-100 bg-white shadow-2xl sm:w-96">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <div>
@@ -363,7 +368,10 @@ export default function BookingsManagement() {
                 <p className="font-mono text-xs text-[#C8A96A]">#{selected.id}</p>
               </div>
               <button
-                onClick={() => setSelected(null)}
+                onClick={() => {
+                  setSelected(null);
+                  setConfirmingCancel(false);
+                }}
                 className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 transition-colors hover:bg-slate-200"
               >
                 <X className="h-4 w-4 text-slate-500" />
@@ -544,17 +552,44 @@ export default function BookingsManagement() {
                 </div>
               )}
 
-              {['PENDING', 'CONFIRMED', 'CHECKED_IN'].includes(selected.status) && (
-                <button
-                  onClick={() => runAction(selected, 'cancel')}
-                  disabled={actionLoading === selected.id}
-                  className="w-full rounded-xl border border-red-200 py-2.5 text-sm font-medium text-red-500 transition-colors hover:bg-red-50 disabled:opacity-60"
-                >
-                  Cancel Booking
-                </button>
-              )}
+              {['PENDING', 'CONFIRMED', 'CHECKED_IN'].includes(selected.status) &&
+                (confirmingCancel ? (
+                  <div className="rounded-xl border border-red-200 bg-red-50 p-3">
+                    <p className="text-sm text-red-700">
+                      Cancel the booking for <span className="font-semibold">{selected.guest_name}</span>? The
+                      room becomes available again and this cannot be undone.
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        onClick={() => runAction(selected, 'cancel')}
+                        disabled={actionLoading === selected.id}
+                        className="flex-1 rounded-lg bg-red-600 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-60"
+                      >
+                        {actionLoading === selected.id ? 'Cancelling…' : 'Yes, cancel booking'}
+                      </button>
+                      <button
+                        onClick={() => setConfirmingCancel(false)}
+                        disabled={actionLoading === selected.id}
+                        className="flex-1 rounded-lg border border-slate-200 bg-white py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-60"
+                      >
+                        Keep booking
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmingCancel(true)}
+                    disabled={actionLoading === selected.id}
+                    className="w-full rounded-xl border border-red-200 py-2.5 text-sm font-medium text-red-500 transition-colors hover:bg-red-50 disabled:opacity-60"
+                  >
+                    Cancel Booking
+                  </button>
+                ))}
               <button
-                onClick={() => setSelected(null)}
+                onClick={() => {
+                  setSelected(null);
+                  setConfirmingCancel(false);
+                }}
                 className="w-full rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-50"
               >
                 Close
