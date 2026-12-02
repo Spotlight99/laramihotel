@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -13,9 +13,13 @@ import {
   X,
   Bell,
   ExternalLink,
+  UserRound,
+  Settings,
+  LifeBuoy,
 } from 'lucide-react';
 import { supabase } from '@/lib/auth';
 import { isManager } from '@/lib/roles';
+import { adminAPI } from '@/lib/admin-api';
 
 const NAV = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -31,6 +35,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [notifications, setNotifications] = useState<{ id: string; text: string; time: string }[]>([]);
+  const authResolved = useRef(false);
 
   useEffect(() => {
     if (isLoginPage) {
@@ -38,30 +46,41 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       return;
     }
 
-    const checkAuth = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
+    const resolve = async (session: any) => {
       if (!session) {
         router.push('/admin/login');
         return;
       }
-
+      let managerStatus = false;
       try {
-        const managerStatus = await isManager(session.user.id);
-        if (!managerStatus) {
-          router.push('/');
-          return;
-        }
+        managerStatus = await isManager(session.user.id);
       } catch (err) {
         // If the role check fails (table not ready), keep the existing
         // behaviour: allow through, the login page assigns the role.
         console.warn('⚠️ Role check failed:', err);
+        managerStatus = true;
       }
-
+      if (!managerStatus) {
+        router.push('/');
+        return;
+      }
       setUser(session.user);
-      setLoading(false);
+    };
+
+    const checkAuth = async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        await resolve(session);
+      } catch (err) {
+        console.warn('⚠️ Auth check failed:', err);
+      } finally {
+        // Always release the loading gate, even if a network call throws,
+        // so the portal can never get stuck on "Verifying access…".
+        authResolved.current = true;
+        setLoading(false);
+      }
     };
 
     checkAuth();
@@ -69,25 +88,38 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (!session) {
-        router.push('/admin/login');
-      } else {
-        try {
-          const managerStatus = await isManager(session.user.id);
-          if (!managerStatus) {
-            router.push('/');
-          } else {
-            setUser(session.user);
-          }
-        } catch (err) {
-          console.warn('⚠️ Role check failed:', err);
-          setUser(session.user);
-        }
-      }
+      // Skip the duplicate work for the initial session — checkAuth handles it.
+      if (!authResolved.current) return;
+      await resolve(session);
     });
 
     return () => subscription?.unsubscribe();
   }, [router, isLoginPage]);
+
+  // Real notifications: pending bookings that need a manager's attention.
+  useEffect(() => {
+    if (isLoginPage || !user) return;
+    let cancelled = false;
+    adminAPI
+      .getAllBookings()
+      .then((bookings: any[]) => {
+        if (cancelled) return;
+        const pending = (bookings || []).filter((b) => b.status === 'PENDING');
+        setNotifications(
+          pending.slice(0, 8).map((b) => ({
+            id: String(b.id),
+            text: `${b.guest_name} booked room ${b.room?.room_number ?? '—'} · ${b.reference}`,
+            time: b.created_at ? new Date(b.created_at).toLocaleString() : '',
+          }))
+        );
+      })
+      .catch(() => {
+        /* notifications are non-critical; ignore failures */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, isLoginPage]);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -226,19 +258,134 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           <div className="flex items-center gap-3">
-            <button className="relative rounded-lg p-2 text-slate-400 hover:bg-slate-100">
-              <Bell className="h-5 w-5" />
-            </button>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0F172A] text-xs font-semibold text-white">
-                {initials}
-              </div>
-              <div className="hidden sm:block">
-                <p className="text-sm font-medium capitalize leading-tight text-[#0F172A]">
-                  {displayName}
-                </p>
-                <p className="text-[11px] text-slate-400">{email}</p>
-              </div>
+            {/* Notifications */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setBellOpen((v) => !v);
+                  setMenuOpen(false);
+                }}
+                aria-label="Notifications"
+                aria-expanded={bellOpen}
+                className="relative rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              >
+                <Bell className="h-5 w-5" />
+                {notifications.length > 0 && (
+                  <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C8A96A] px-1 text-[10px] font-semibold text-[#0F172A]">
+                    {notifications.length}
+                  </span>
+                )}
+              </button>
+              {bellOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setBellOpen(false)} />
+                  <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                    <div className="border-b border-slate-100 px-4 py-3">
+                      <p className="text-sm font-semibold text-[#0F172A]">Notifications</p>
+                    </div>
+                    <div className="max-h-80 overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <p className="px-4 py-6 text-center text-sm text-slate-400">
+                          You&apos;re all caught up.
+                        </p>
+                      ) : (
+                        notifications.map((n) => (
+                          <Link
+                            key={n.id}
+                            href="/admin/bookings"
+                            onClick={() => setBellOpen(false)}
+                            className="flex items-start gap-3 border-b border-slate-50 px-4 py-3 last:border-0 hover:bg-slate-50"
+                          >
+                            <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#C8A96A]" />
+                            <span className="min-w-0">
+                              <span className="block text-sm text-[#0F172A]">{n.text}</span>
+                              <span className="block text-xs text-slate-400">{n.time}</span>
+                            </span>
+                          </Link>
+                        ))
+                      )}
+                    </div>
+                    <Link
+                      href="/admin/bookings"
+                      onClick={() => setBellOpen(false)}
+                      className="block border-t border-slate-100 px-4 py-2.5 text-center text-xs font-medium text-[#0F172A] hover:bg-slate-50"
+                    >
+                      View all bookings
+                    </Link>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Profile menu */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setMenuOpen((v) => !v);
+                  setBellOpen(false);
+                }}
+                aria-label="Account menu"
+                aria-expanded={menuOpen}
+                className="flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-2 transition-colors hover:bg-slate-100"
+              >
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0F172A] text-xs font-semibold text-white">
+                  {initials}
+                </div>
+                <div className="hidden text-left sm:block">
+                  <p className="text-sm font-medium capitalize leading-tight text-[#0F172A]">
+                    {displayName}
+                  </p>
+                  <p className="text-[11px] text-slate-400">{email}</p>
+                </div>
+              </button>
+              {menuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+                  <div className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                    <div className="border-b border-slate-100 px-4 py-3">
+                      <p className="truncate text-sm font-semibold text-[#0F172A]">{email}</p>
+                      <p className="text-xs text-slate-400">Signed in as manager</p>
+                    </div>
+                    <div className="p-1.5">
+                      <Link
+                        href="/admin/hotel"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
+                      >
+                        <UserRound className="h-[18px] w-[18px]" />
+                        Hotel profile
+                      </Link>
+                      <Link
+                        href="/admin/hotel"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
+                      >
+                        <Settings className="h-[18px] w-[18px]" />
+                        Account settings
+                      </Link>
+                      <a
+                        href="https://wa.me/2348146800508"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
+                      >
+                        <LifeBuoy className="h-[18px] w-[18px]" />
+                        Get support
+                      </a>
+                    </div>
+                    <div className="border-t border-slate-100 p-1.5">
+                      <button
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-50"
+                      >
+                        <LogOut className="h-[18px] w-[18px]" />
+                        Sign out
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </header>

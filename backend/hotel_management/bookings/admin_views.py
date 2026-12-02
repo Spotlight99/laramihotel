@@ -24,10 +24,14 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
     authentication_classes = [SupabaseAuthentication]
     permission_classes = [IsAuthenticated, IsManager]
     parser_classes = (JSONParser,)
-    
+
     def get_queryset(self):
-        """Return all bookings for admin view"""
-        return RoomBooking.objects.all().order_by('-created_at')
+        """Return all bookings for admin view.
+
+        The serializer nests the full room object, so select_related avoids an
+        N+1 (one extra query per booking) that made the admin list crawl.
+        """
+        return RoomBooking.objects.select_related('room').order_by('-created_at')
     
     @action(detail=True, methods=['patch'])
     def confirm_booking(self, request, pk=None):
