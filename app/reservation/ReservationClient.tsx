@@ -7,7 +7,7 @@ import { bookingsAPI } from '@/lib/api';
 import { generateReceiptPDF, downloadReceiptAsText, ReceiptData } from '@/lib/receiptGenerator';
 import { useHotelInfo } from '@/lib/useHotelInfo';
 import GuestDashboard from '@/components/booking/GuestDashboard';
-import { generateBookingReference } from '@/lib/bookingUtils';
+import { generateBookingReference, parseDateOnly, localDateKey } from '@/lib/bookingUtils';
 
 interface Booking {
   id: number;
@@ -35,8 +35,8 @@ interface Booking {
 
 const formatDate = (value: string) => {
   if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
+  const date = parseDateOnly(value);
+  if (!date) return value;
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
@@ -139,7 +139,7 @@ export default function ReservationClient() {
       hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
       hotelPhone: hotel?.phone,
       hotelEmail: hotel?.email,
-      issueDate: formatDate(new Date().toISOString()),
+      issueDate: formatDate(localDateKey()),
     };
 
     const result = await generateReceiptPDF(receiptData);

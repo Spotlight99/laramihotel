@@ -15,7 +15,7 @@ import ReservationSummary from '@/components/booking/ReservationSummary';
 import PaymentInstructions from '@/components/booking/PaymentInstructions';
 import BookingTimeline from '@/components/booking/BookingTimeline';
 import SuccessActions from '@/components/booking/SuccessActions';
-import { buildWhatsAppUrl, formatDate } from '@/lib/bookingUtils';
+import { buildWhatsAppUrl, formatDate, localDateKey, parseDateOnly } from '@/lib/bookingUtils';
 
 const BOOKING_DATES_STORAGE_KEY = 'kelvina-booking-dates';
 
@@ -55,11 +55,12 @@ export default function BookingPage() {
   const previousRoomIdRef = useRef<string | null>(roomId);
   const availabilityRequestRef = useRef(0);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateKey();
   const getNextDay = (value: string) => {
-    const nextDate = new Date(value);
-    nextDate.setDate(nextDate.getDate() + 1);
-    return nextDate.toISOString().split('T')[0];
+    const base = parseDateOnly(value);
+    if (!base) return today;
+    base.setDate(base.getDate() + 1);
+    return localDateKey(base);
   };
   const minCheckoutDate = bookingDates.checkIn ? getNextDay(bookingDates.checkIn) : today;
   const computedNights = bookingDates.checkIn && bookingDates.checkOut

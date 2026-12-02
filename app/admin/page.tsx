@@ -27,6 +27,7 @@ import {
 } from 'recharts';
 import { adminAPI } from '@/lib/admin-api';
 import { BookingStatusBadge, ErrorNote, Spinner, naira, formatDate, GOLD } from '@/components/admin/ui';
+import { localDateKey, parseDateOnly } from '@/lib/bookingUtils';
 
 interface Room {
   id: number;
@@ -101,7 +102,7 @@ export default function AdminDashboard() {
     const reserved = count('RESERVED');
     const occupancyRate = totalRooms ? ((occupied / totalRooms) * 100).toFixed(1) : '0.0';
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateKey();
     const now = new Date();
     const paidStatuses = ['CONFIRMED', 'CHECKED_IN', 'COMPLETED'];
     const paid = bookings.filter((b) => paidStatuses.includes(b.status));
@@ -112,9 +113,9 @@ export default function AdminDashboard() {
 
     const monthRevenue = paid
       .filter((b) => {
-        const d = new Date(b.check_in || b.created_at);
+        const d = parseDateOnly(b.check_in || b.created_at);
         return (
-          !isNaN(d.getTime()) &&
+          d !== null &&
           d.getMonth() === now.getMonth() &&
           d.getFullYear() === now.getFullYear()
         );
@@ -140,8 +141,8 @@ export default function AdminDashboard() {
     bookings
       .filter((b) => ['CONFIRMED', 'CHECKED_IN', 'COMPLETED'].includes(b.status))
       .forEach((b) => {
-        const d = new Date(b.check_in || b.created_at);
-        if (!isNaN(d.getTime())) totals[d.getMonth()] += Number(b.total_price || 0);
+        const d = parseDateOnly(b.check_in || b.created_at);
+        if (d) totals[d.getMonth()] += Number(b.total_price || 0);
       });
     return months.map((month, i) => ({ month, revenue: totals[i] }));
   }, [bookings]);
@@ -164,8 +165,8 @@ export default function AdminDashboard() {
     bookings
       .filter((b) => ['CONFIRMED', 'CHECKED_IN'].includes(b.status))
       .forEach((b) => {
-        const d = new Date(b.check_in);
-        if (!isNaN(d.getTime())) counts[d.getDay()] += 1;
+        const d = parseDateOnly(b.check_in);
+        if (d) counts[d.getDay()] += 1;
       });
     const max = Math.max(...counts, 1);
     return days.map((day, i) => ({ day, rate: Math.round((counts[i] / max) * 100) }));

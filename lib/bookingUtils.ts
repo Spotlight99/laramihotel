@@ -29,6 +29,14 @@ export function parseDateOnly(value: string): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/** Today's date as a local 'YYYY-MM-DD' key (not UTC). */
+export function localDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function formatDate(value: string) {
   const parsed = parseDateOnly(value);
   if (!parsed) return value || '—';

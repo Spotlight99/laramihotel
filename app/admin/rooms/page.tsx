@@ -15,6 +15,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { adminAPI } from '@/lib/admin-api';
+import { compressImage } from '@/lib/imageUtils';
 import {
   RoomStatusBadge,
   PageHeader,
@@ -161,7 +162,8 @@ export default function RoomsManagement() {
       };
 
       if (imageFile) {
-        const upload = await adminAPI.uploadImage(imageFile);
+        const optimized = await compressImage(imageFile);
+        const upload = await adminAPI.uploadImage(optimized);
         if (!upload?.url) throw new Error('Image upload did not return a URL');
         payload.image_url = upload.url;
       }
