@@ -167,7 +167,7 @@ class AdminHotelViewSet(viewsets.ViewSet):
             hotel = Hotel.objects.first()
             if not hotel:
                 hotel = Hotel.objects.create(
-                    name=request.data.get('name', 'Kelvina Holiday Hotel'),
+                    name=request.data.get('name', 'Kelvina Hotel'),
                     address=request.data.get('address', ''),
                     phone=request.data.get('phone', ''),
                     email=request.data.get('email', ''),

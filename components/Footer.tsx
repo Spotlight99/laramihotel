@@ -9,7 +9,7 @@ export default function Footer() {
               KH
             </div>
             <div>
-              <p className="font-display text-white text-base font-semibold">Kelvina Holiday Hotel</p>
+              <p className="font-display text-white text-base font-semibold">Kelvina Hotel</p>
               <p className="text-white/40 text-xs font-body">Port Harcourt, Nigeria</p>
             </div>
           </div>

@@ -135,7 +135,7 @@ export default function ReservationClient() {
       totalAmount: booking.total_price,
       paymentStatus: booking.payment_status,
       bookingStatus: booking.status,
-      hotelName: hotel?.name || 'Kelvina Holiday Hotel',
+      hotelName: hotel?.name || 'Kelvina Hotel',
       hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
       hotelPhone: hotel?.phone,
       hotelEmail: hotel?.email,

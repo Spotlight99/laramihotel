@@ -25,7 +25,7 @@ PROPERTY_TYPES = [
 
 
 class Hotel(models.Model):
-    name = models.CharField(max_length=255, default='Kelvina Holiday Hotel')
+    name = models.CharField(max_length=255, default='Kelvina Hotel')
     address = models.TextField(default='No 10 Chief Chung Street, Aleto Eleme, Rivers State')
     phone = models.CharField(max_length=20)
     email = models.EmailField()

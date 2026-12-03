@@ -181,7 +181,7 @@ export default function ReservationLookup() {
       totalAmount: booking.total_price,
       paymentStatus: PAYMENT_STATUS_LABEL[booking.payment_status?.toUpperCase()] || booking.payment_status,
       bookingStatus: BOOKING_STATUS_LABEL[booking.status?.toUpperCase()] || booking.status,
-      hotelName: hotel?.name || 'Kelvina Holiday Hotel',
+      hotelName: hotel?.name || 'Kelvina Hotel',
       hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
       hotelPhone: hotel?.phone,
       hotelEmail: hotel?.email,
@@ -424,7 +424,7 @@ export default function ReservationLookup() {
                           )}
                           {status === 'CHECKED_IN' && <p>You are checked in. Enjoy your stay.</p>}
                           {(status === 'CHECKED_OUT' || status === 'COMPLETED') && (
-                            <p>Your stay is complete. Thank you for choosing {hotel?.name || 'Kelvina Holiday Hotel'}.</p>
+                            <p>Your stay is complete. Thank you for choosing {hotel?.name || 'Kelvina Hotel'}.</p>
                           )}
                           {status === 'CANCELLED' && <p>This reservation was cancelled.</p>}
                           {status === 'NO_SHOW' && <p>This reservation was marked as a no-show.</p>}

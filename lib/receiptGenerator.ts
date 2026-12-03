@@ -39,7 +39,7 @@ export const generateReceiptPDF = async (data: ReceiptData) => {
     const contentWidth = pageWidth - margin * 2;
     let y = margin;
 
-    const hotelName = data.hotelName || 'Kelvina Holiday Hotel';
+    const hotelName = data.hotelName || 'Kelvina Hotel';
     const hotelAddress = data.hotelAddress || 'Port Harcourt, Nigeria';
 
     // Header
@@ -182,7 +182,7 @@ export const generateReceiptPDF = async (data: ReceiptData) => {
 export const downloadReceiptAsText = (data: ReceiptData) => {
   try {
     const text = `
-${data.hotelName || 'Kelvina Holiday Hotel'}
+${data.hotelName || 'Kelvina Hotel'}
 ${data.hotelAddress || 'Port Harcourt, Nigeria'}
 ${data.hotelPhone || ''}
 
@@ -226,7 +226,7 @@ Number of Nights:  ${data.numberOfNights}
                           ${naira(data.totalAmount)}
 ═══════════════════════════════════════════════════════════════════════
 
-Thank you for choosing ${data.hotelName || 'Kelvina Holiday Hotel'}.
+Thank you for choosing ${data.hotelName || 'Kelvina Hotel'}.
 This receipt is valid only with the original booking confirmation.
     `;
 

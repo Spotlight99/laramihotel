@@ -2,7 +2,6 @@ import Navbar       from "@/components/Navbar";
 import Hero         from "@/components/Hero";
 import Rooms        from "@/components/Rooms";
 import Facilities   from "@/components/Facilities";
-import Testimonials from "@/components/Testimonials";
 import Location     from "@/components/Location";
 import Contact      from "@/components/Contact";
 import Footer       from "@/components/Footer";
@@ -28,7 +27,6 @@ export default function Home() {
         </div>
       </section>
       <Facilities />
-      <Testimonials />
       <Location />
       <Contact />
       <Footer />

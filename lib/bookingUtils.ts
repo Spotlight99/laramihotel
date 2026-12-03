@@ -164,7 +164,7 @@ export function prepareReservationData({
     checkOut: bookingDates.checkOut,
     guestCount: formData.number_of_guests || bookingResult?.booking?.number_of_guests || 1,
     specialRequests: formData.special_requests || bookingResult?.booking?.special_requests || '',
-    hotelName: hotel?.name || 'Kelvina Holiday Hotel',
+    hotelName: hotel?.name || 'Kelvina Hotel',
     hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
     hotelPhone: hotel?.phone || '',
     hotelEmail: hotel?.email || '',
