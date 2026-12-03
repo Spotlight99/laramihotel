@@ -55,6 +55,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [notifications, setNotifications] = useState<{ id: string; text: string; time: string }[]>([]);
   const [authError, setAuthError] = useState(false);
   const authResolved = useRef(false);
+  const bellRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isLoginPage) {
@@ -137,6 +139,32 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     return () => subscription?.unsubscribe();
   }, [router, isLoginPage]);
+
+  // Close the header popups on any tap outside them, or on Escape.
+  // A `fixed inset-0` backdrop can't be used here: the header's `backdrop-blur`
+  // creates a containing block, so a fixed child is trapped inside the 64px bar.
+  useEffect(() => {
+    if (!bellOpen && !menuOpen) return;
+
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (bellOpen && bellRef.current && !bellRef.current.contains(target)) setBellOpen(false);
+      if (menuOpen && menuRef.current && !menuRef.current.contains(target)) setMenuOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setBellOpen(false);
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [bellOpen, menuOpen]);
 
   // Real notifications: pending bookings that need a manager's attention.
   // Deferred and cached so it never competes with the page's own data load.
@@ -339,7 +367,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           <div className="flex items-center gap-3">
             {/* Notifications */}
-            <div className="relative">
+            <div className="relative" ref={bellRef}>
               <button
                 onClick={() => {
                   setBellOpen((v) => !v);
@@ -358,7 +386,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </button>
               {bellOpen && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setBellOpen(false)} />
                   <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
                     <div className="border-b border-slate-100 px-4 py-3">
                       <p className="text-sm font-semibold text-[#0F172A]">Notifications</p>
@@ -398,7 +425,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
 
             {/* Profile menu */}
-            <div className="relative">
+            <div className="relative" ref={menuRef}>
               <button
                 onClick={() => {
                   setMenuOpen((v) => !v);
@@ -420,7 +447,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </button>
               {menuOpen && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
                   <div className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
                     <div className="border-b border-slate-100 px-4 py-3">
                       <p className="truncate text-sm font-semibold text-[#0F172A]">{email}</p>
