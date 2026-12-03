@@ -494,7 +494,7 @@ export default function BookingPage() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Reservation flow</p>
               <h1 className="font-display text-forest-900 text-3xl font-semibold">Complete Your Booking</h1>
-              <p className="mt-2 text-sm text-forest-600">A polished, guided experience for your stay at Kelvina.</p>
+              <p className="mt-2 text-sm text-forest-600">Enter your details to reserve. It takes about a minute.</p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-forest-600" aria-label="Booking progress">
               {[{ label: 'Room & dates', active: true }, { label: 'Guest details', active: true }, { label: 'Confirmation', active: false }].map((step, index) => (
@@ -517,7 +517,9 @@ export default function BookingPage() {
             aria-live="polite"
           >
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 text-amber-600">⚠</div>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="mt-0.5 flex-shrink-0 text-amber-600" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
               <div>
                 <p className="font-semibold text-amber-900">Unable to Complete Booking</p>
                 <p className="mt-1 text-sm text-amber-800">{alertMessage}</p>
@@ -555,11 +557,11 @@ export default function BookingPage() {
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Selected room</p>
                     <h2 className="font-display text-forest-900 text-xl font-semibold">{room.room_type} • Room {room.room_number}</h2>
-                    <p className="mt-2 text-sm text-forest-600">A refined stay with premium comfort and thoughtful service.</p>
+                    <p className="mt-2 text-sm text-forest-600">Rate includes VAT. Free cancellation up to 24 hours before check-in.</p>
                   </div>
                   <div className="rounded-xl border border-gold-200 bg-white/80 px-4 py-3 text-sm text-forest-700">
                     <p className="font-semibold text-forest-900">₦{room.price_per_night.toLocaleString()} / night</p>
-                    <p className="text-xs uppercase tracking-[0.2em] text-forest-500">Flexible check-in support</p>
+                    <p className="text-xs uppercase tracking-[0.2em] text-forest-500">VAT included</p>
                   </div>
                 </div>
 
@@ -761,7 +763,7 @@ export default function BookingPage() {
 
               <div className="mb-6 rounded-xl border border-forest-100 bg-forest-50 p-4">
                 <p className="text-sm text-forest-600">
-                  <strong>✓ Cancellation Policy:</strong> Free cancellation up to 24 hours before check-in.
+                  <strong className="text-forest-900">Cancellation policy:</strong> Free cancellation up to 24 hours before check-in.
                 </p>
               </div>
 
