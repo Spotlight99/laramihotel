@@ -166,10 +166,9 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
     hotel_email = escape(getattr(hotel, "email", "") or "")
     hotel_phone = escape(getattr(hotel, "phone", "") or "")
     hotel_whatsapp = getattr(hotel, "manager_whatsapp", "") or hotel_phone or ""
+    # The stored address ends in the state ("Rivers State"), not the city, so
+    # don't derive the city from it — use a known value for this property.
     city = "Port Harcourt"
-    if hotel_address:
-        # Last-but-one-ish segment is usually the city; keep it simple and safe.
-        city = hotel_address.split(",")[-1].strip() or city
 
     wa_digits = "".join(ch for ch in hotel_whatsapp if ch.isdigit())
     wa_link = f"https://wa.me/{wa_digits}" if wa_digits else ""
