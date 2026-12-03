@@ -18,8 +18,23 @@ import {
   LifeBuoy,
 } from 'lucide-react';
 import { supabase } from '@/lib/auth';
-import { isManager } from '@/lib/roles';
+import { checkUserRole, getCachedRole, revalidateRole } from '@/lib/roles';
 import { adminAPI } from '@/lib/admin-api';
+
+const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
 
 const NAV = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -38,6 +53,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [notifications, setNotifications] = useState<{ id: string; text: string; time: string }[]>([]);
+  const [authError, setAuthError] = useState(false);
   const authResolved = useRef(false);
 
   useEffect(() => {
@@ -46,39 +62,65 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       return;
     }
 
-    const resolve = async (session: any) => {
+    // A manager we already know about renders immediately from cache, then
+    // the role is re-checked in the background. Everyone else waits for the
+    // (bounded) session + role lookup below.
+    const applySession = async (session: any) => {
       if (!session) {
+        authResolved.current = true;
+        setLoading(false);
         router.push('/admin/login');
         return;
       }
-      let managerStatus = false;
-      try {
-        managerStatus = await isManager(session.user.id);
-      } catch (err) {
-        // If the role check fails (table not ready), keep the existing
-        // behaviour: allow through, the login page assigns the role.
-        console.warn('⚠️ Role check failed:', err);
-        managerStatus = true;
-      }
-      if (!managerStatus) {
-        router.push('/');
+
+      const userId = session.user.id;
+      const cached = getCachedRole(userId);
+
+      if (cached === 'manager') {
+        setUser(session.user);
+        setLoading(false);
+        authResolved.current = true;
+        // Confirm in the background; only bounce if the role was revoked.
+        revalidateRole(userId).then((role) => {
+          if (role && role !== 'manager') router.push('/');
+        });
         return;
       }
-      setUser(session.user);
+
+      try {
+        const role = await checkUserRole(userId);
+        if (role === 'manager') {
+          setUser(session.user);
+        } else {
+          router.push('/');
+        }
+      } catch (err) {
+        // Unknown after the timeout. The backend enforces manager on every
+        // request, so letting the shell render is safe and beats a hang.
+        console.warn('⚠️ Role check unavailable, allowing shell:', err);
+        setUser(session.user);
+      } finally {
+        authResolved.current = true;
+        setLoading(false);
+      }
     };
 
     const checkAuth = async () => {
       try {
         const {
           data: { session },
-        } = await supabase.auth.getSession();
-        await resolve(session);
+        } = await withTimeout(
+          Promise.resolve(supabase.auth.getSession()) as unknown as Promise<any>,
+          5000,
+          'session read'
+        );
+        await applySession(session);
       } catch (err) {
+        // Could not read the session (offline / storage stall). Show a retry
+        // panel instead of spinning forever.
         console.warn('⚠️ Auth check failed:', err);
-      } finally {
-        // Always release the loading gate, even if a network call throws,
-        // so the portal can never get stuck on "Verifying access…".
         authResolved.current = true;
+        setAuthError(true);
         setLoading(false);
       }
     };
@@ -90,34 +132,47 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
       // Skip the duplicate work for the initial session — checkAuth handles it.
       if (!authResolved.current) return;
-      await resolve(session);
+      await applySession(session);
     });
 
     return () => subscription?.unsubscribe();
   }, [router, isLoginPage]);
 
   // Real notifications: pending bookings that need a manager's attention.
+  // Deferred and cached so it never competes with the page's own data load.
   useEffect(() => {
     if (isLoginPage || !user) return;
     let cancelled = false;
-    adminAPI
-      .getAllBookings()
-      .then((bookings: any[]) => {
-        if (cancelled) return;
-        const pending = (bookings || []).filter((b) => b.status === 'PENDING');
-        setNotifications(
-          pending.slice(0, 8).map((b) => ({
-            id: String(b.id),
-            text: `${b.guest_name} booked room ${b.room?.room_number ?? '—'} · ${b.reference}`,
-            time: b.created_at ? new Date(b.created_at).toLocaleString() : '',
-          }))
-        );
-      })
-      .catch(() => {
-        /* notifications are non-critical; ignore failures */
-      });
+
+    const load = () => {
+      adminAPI
+        .getAllBookings()
+        .then((bookings: any[]) => {
+          if (cancelled) return;
+          const pending = (bookings || []).filter((b) => b.status === 'PENDING');
+          setNotifications(
+            pending.slice(0, 8).map((b) => ({
+              id: String(b.id),
+              text: `${b.guest_name} booked room ${b.room?.room_number ?? '—'} · ${b.reference}`,
+              time: b.created_at ? new Date(b.created_at).toLocaleString() : '',
+            }))
+          );
+        })
+        .catch(() => {
+          /* notifications are non-critical; ignore failures */
+        });
+    };
+
+    // Wait for the main thread to go idle so the page paints first.
+    const idle = (window as any).requestIdleCallback;
+    const handle = idle
+      ? idle(load, { timeout: 2500 })
+      : window.setTimeout(load, 800);
+
     return () => {
       cancelled = true;
+      if (idle) (window as any).cancelIdleCallback?.(handle);
+      else clearTimeout(handle);
     };
   }, [user, isLoginPage]);
 
@@ -139,6 +194,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (isLoginPage) {
     return <>{children}</>;
+  }
+
+  if (authError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <p className="mb-1 text-base font-semibold text-slate-900">Couldn&apos;t verify your session</p>
+          <p className="mb-6 text-sm text-slate-500">
+            The connection to the server timed out. This is usually temporary.
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            className="w-full rounded-lg bg-[#C8A96A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#b3955a]"
+          >
+            Try again
+          </button>
+          <button
+            onClick={() => router.push('/admin/login')}
+            className="mt-3 w-full rounded-lg px-4 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800"
+          >
+            Sign in again
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const email: string = user?.email ?? '';
