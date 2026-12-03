@@ -57,6 +57,26 @@ def _first_name(name: str) -> str:
     return parts[0] if parts else "there"
 
 
+# ``room_type`` is stored as an enum code whose *display* string is
+# "Standard Room - ₦25,000/night" — too long for an email. Map to a clean
+# label instead.
+_ROOM_TYPE_LABELS = {
+    "STANDARD": "Standard Room",
+    "DELUXE": "Deluxe Room",
+    "EXECUTIVE": "Executive Room",
+    "SUITE": "Suite",
+    "STUDIO": "Studio",
+}
+
+
+def _room_type_label(room) -> str:
+    code = (getattr(room, "room_type", "") or "").upper()
+    if code in _ROOM_TYPE_LABELS:
+        return _ROOM_TYPE_LABELS[code]
+    # Fall back to a title-cased code for any future type.
+    return code.replace("_", " ").title() or "Room"
+
+
 def _payment_label(booking) -> str:
     # ``booking.get_payment_status_display()`` returns the human label
     # ("Unpaid", "Paid", ...). Keep it short for the pill.
@@ -84,19 +104,18 @@ def build_preheader(booking, currency: str) -> str:
 def _price_rows(booking, currency: str) -> str:
     total = Decimal(booking.total_price or 0)
     vat = Decimal(booking.vat_amount or 0)
-    subtotal = total - vat
 
     rows = []
     nights = booking.number_of_nights or 1
     rate = Decimal(booking.room.price_per_night or 0)
-    rate_line = escape(booking.room.room_type)
+    rate_line = escape(_room_type_label(booking.room))
     if rate > 0:
         rate_line = (
-            f"{escape(booking.room.room_type)} \u00b7 {_money(rate, currency)}"
+            f"{escape(_room_type_label(booking.room))} \u00b7 {_money(rate, currency)}"
             f" \u00d7 {nights} night{'s' if nights != 1 else ''}"
         )
     else:
-        rate_line = f"{escape(booking.room.room_type)} \u00b7 {nights} night{'s' if nights != 1 else ''}"
+        rate_line = f"{escape(_room_type_label(booking.room))} \u00b7 {nights} night{'s' if nights != 1 else ''}"
     rows.append(_kv_row(rate_line, _money(total, currency)))
 
     rows.append(
@@ -146,21 +165,28 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
     hotel_address = escape(getattr(hotel, "address", "") or "")
     hotel_email = escape(getattr(hotel, "email", "") or "")
     hotel_phone = escape(getattr(hotel, "phone", "") or "")
+    hotel_whatsapp = getattr(hotel, "manager_whatsapp", "") or hotel_phone or ""
     city = "Port Harcourt"
     if hotel_address:
         # Last-but-one-ish segment is usually the city; keep it simple and safe.
         city = hotel_address.split(",")[-1].strip() or city
 
+    wa_digits = "".join(ch for ch in hotel_whatsapp if ch.isdigit())
+    wa_link = f"https://wa.me/{wa_digits}" if wa_digits else ""
+    wa_anchor = (
+        f'<a href="{escape(wa_link)}" style="color:{GOLD_INK};font-weight:bold;'
+        f'text-decoration:underline;">WhatsApp</a>'
+        if wa_link
+        else "WhatsApp"
+    )
+
     guest = escape(_first_name(booking.guest_name))
     reference = escape(booking.reference or str(booking.pk))
-    room_label = f"{escape(booking.room.room_type)} \u00b7 Room {escape(booking.room.room_number)}"
+    room_label = f"{escape(_room_type_label(booking.room))} \u00b7 Room {escape(booking.room.room_number)}"
     guests = booking.number_of_guests or 1
     guests_label = f"{guests} guest{'s' if guests != 1 else ''}"
     payment = escape(_payment_label(booking))
     preheader = escape(build_preheader(booking, currency))
-
-    wa_digits = "".join(ch for ch in (hotel_phone or "") if ch.isdigit())
-    wa_link = f"https://wa.me/{wa_digits}" if wa_digits else ""
 
     # The payment pill: amber for unpaid, green-ish for paid.
     paid = (booking.payment_status or "").upper() in {"PAID", "DEPOSIT_PAID"}
@@ -297,7 +323,7 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
               <div style="font-size:14px;line-height:1.7;color:{INK};">
                 We are holding your room for the dates above. Please arrive after 14:00 on your
                 check-in day and bring a valid ID. To settle payment or ask anything before you
-                travel, message us on WhatsApp.
+                travel, message us on {wa_anchor}.
               </div>
             </td>
           </tr>
@@ -346,7 +372,7 @@ def build_plain(booking, *, hotel=None, reservation_url: str = "") -> str:
         f"Payment:   {_payment_label(booking)}",
         f"Check-in:  {_long_date(booking.check_in)} (from 14:00)",
         f"Check-out: {_long_date(booking.check_out)} (by 11:00)",
-        f"Room:      {booking.room.room_type} \u00b7 Room {booking.room.room_number}",
+        f"Room:      {_room_type_label(booking.room)} \u00b7 Room {booking.room.room_number}",
         f"Guests:    {booking.number_of_guests}",
         f"Nights:    {booking.number_of_nights}",
         f"Total:     {_money(booking.total_price, currency)}",
