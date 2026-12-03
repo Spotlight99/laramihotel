@@ -108,6 +108,7 @@ REST_FRAMEWORK = {
 # CORS Configuration - Critical for frontend-backend communication
 CORS_ALLOWED_ORIGINS = str(config('CORS_ALLOWED_ORIGINS', default=(
     'http://localhost:3000,'
+    'http://localhost:3100,'
     'https://laramihotel-8x64f43ry.vercel.app,'
     'https://laramihotel.vercel.app,'
     'https://kelvinahotel.vercel.app'

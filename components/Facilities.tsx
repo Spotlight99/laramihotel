@@ -57,66 +57,48 @@ const facilities = [
 
 export default function Facilities() {
   return (
-    <section id="facilities" className="py-28 bg-forest-900 relative overflow-hidden">
-      {/* Decorative background elements */}
-      <div className="absolute top-0 right-0 w-96 h-96 rounded-full bg-gold-500/5 blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-forest-700/30 blur-3xl pointer-events-none" />
+    <section id="facilities" className="relative overflow-hidden bg-forest-950 py-20 sm:py-28">
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="absolute right-0 top-0 h-96 w-96 rounded-full bg-gold-500/[0.06] blur-3xl" />
+        <div className="absolute bottom-0 left-0 h-80 w-80 rounded-full bg-forest-700/30 blur-3xl" />
+      </div>
 
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-        {/* Section header */}
-        <div className="text-center mb-16">
-          <p className="text-gold-400 text-xs tracking-[0.35em] uppercase font-body font-light mb-4">
-            Hotel Amenities
+      <div className="relative z-10 mx-auto max-w-7xl px-6">
+        <div className="mb-14 max-w-2xl">
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-300">
+            Hotel Facilities
           </p>
-          <div className="ornament-divider">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M7 0L8.3 5.7L14 7L8.3 8.3L7 14L5.7 8.3L0 7L5.7 5.7Z" fill="#c9901a" />
-            </svg>
-          </div>
-          <h2 className="font-display text-white font-semibold text-4xl md:text-5xl mb-4">
-            World-Class Facilities
+          <h2 className="font-display text-3xl font-medium tracking-tight text-white sm:text-4xl">
+            Everything you need, on site
           </h2>
-          <p className="text-white/55 font-body font-light text-base md:text-lg max-w-xl mx-auto">
-            Everything you need for a comfortable, stress-free stay — included
-            in every booking.
+          <p className="mt-3 text-[15px] leading-relaxed text-white/60">
+            From a full-service restaurant to a karaoke lounge and round-the-clock
+            security, the essentials are taken care of.
           </p>
         </div>
 
-        {/* Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
           {facilities.map((f) => (
-            <div
-              key={f.title}
-              className="card-lift p-8 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/8 transition-all duration-300"
-            >
-              <div className="w-12 h-12 rounded-xl bg-gold-500/15 flex items-center justify-center text-gold-300 mb-4">
+            <div key={f.title} className="group bg-forest-950 p-8 transition-colors hover:bg-forest-900">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gold-500/10 text-gold-300 transition-colors group-hover:bg-gold-500/20">
                 {f.icon}
               </div>
-              <h3 className="font-display text-white text-lg font-semibold mb-2">
-                {f.title}
-              </h3>
-              <p className="text-white/55 font-body font-light text-sm">
-                {f.description}
-              </p>
+              <h3 className="mb-1.5 font-display text-lg font-medium text-white">{f.title}</h3>
+              <p className="text-[13px] leading-relaxed text-white/55">{f.description}</p>
             </div>
           ))}
         </div>
 
-        {/* Bottom strip */}
-        <div className="mt-16 p-8 rounded-2xl bg-gold-500/10 border border-gold-500/20 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="mt-12 flex flex-col items-start justify-between gap-5 rounded-2xl border border-gold-500/20 bg-gold-500/[0.07] p-7 sm:flex-row sm:items-center">
           <div>
-            <h3 className="font-display text-white text-lg font-semibold mb-1">
-              Ready to Experience Luxury?
-            </h3>
-            <p className="text-white/60 font-body font-light text-sm">
-              Book your stay at Kelvina Hotel today.
-            </p>
+            <h3 className="font-display text-lg font-medium text-white">Ready when you are</h3>
+            <p className="mt-1 text-[13px] text-white/60">Reserve a room at Kelvina Hotel today.</p>
           </div>
           <a
-            href="#contact"
-            className="btn-gold text-forest-900 font-bold font-body tracking-wider px-10 py-3.5 rounded-full text-sm uppercase whitespace-nowrap"
+            href="#rooms"
+            className="btn-gold whitespace-nowrap rounded-full px-7 py-3 text-[13px] font-semibold"
           >
-            Reserve a Room
+            View rooms &amp; rates
           </a>
         </div>
       </div>

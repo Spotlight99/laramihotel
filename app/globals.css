@@ -7,99 +7,109 @@
 :root {
   --font-playfair: 'Playfair Display', Georgia, serif;
   --font-lato: 'Lato', system-ui, sans-serif;
+  --ink: #1b2420;
+  --paper: #faf8f3;
+  --gold: #b8871f;
+  --gold-strong: #9a6f14;
 }
 
-* {
+html {
   scroll-behavior: smooth;
+  scroll-padding-top: 88px;
 }
 
 body {
   font-family: var(--font-lato);
-  background-color: #faf8f3;
-  color: #1a2e1a;
+  background-color: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Fade-in animation */
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(28px); }
-  to   { opacity: 1; transform: translateY(0); }
+::selection {
+  background: rgba(184, 135, 31, 0.22);
+  color: var(--ink);
 }
-.animate-fade-in-up {
-  animation: fadeInUp 0.7s ease both;
-}
-.delay-100 { animation-delay: 0.1s; }
-.delay-200 { animation-delay: 0.2s; }
-.delay-300 { animation-delay: 0.3s; }
-.delay-400 { animation-delay: 0.4s; }
 
-/* Gold shimmer on CTAs */
-@keyframes shimmer {
-  0%   { background-position: -200% center; }
-  100% { background-position: 200% center; }
+/* Visible, consistent keyboard focus */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
+
+/* Primary CTA — solid, calm, no animated gradient */
 .btn-gold {
-  background: linear-gradient(
-    90deg,
-    #c9901a 0%,
-    #e9c05d 40%,
-    #c9901a 60%,
-    #a97014 100%
-  );
-  background-size: 200% auto;
-  transition: background-position 0.6s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  background: var(--gold);
+  color: #fff;
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 .btn-gold:hover {
-  background-position: right center;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 30px rgba(201, 144, 26, 0.45);
+  background: var(--gold-strong);
+  box-shadow: 0 10px 28px rgba(154, 111, 20, 0.28);
+}
+.btn-gold:active {
+  transform: translateY(1px);
 }
 
-/* Divider ornament */
-.ornament-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: center;
-  margin-bottom: 1.5rem;
-}
-.ornament-divider::before,
-.ornament-divider::after {
-  content: '';
-  flex: 1;
-  max-width: 80px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #c9901a);
-}
-.ornament-divider::after {
-  background: linear-gradient(90deg, #c9901a, transparent);
-}
-
-/* Card hover lift */
+/* Card hover lift — restrained */
 .card-lift {
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
 }
 .card-lift:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 20px 50px rgba(26, 46, 26, 0.12);
+  transform: translateY(-4px);
+  box-shadow: 0 18px 48px rgba(27, 36, 32, 0.12);
 }
 
-/* Nav link underline */
-.nav-link {
-  position: relative;
+/* Image zoom inside an overflow-hidden frame */
+.img-zoom img,
+.img-zoom {
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.nav-link::after {
-  content: '';
-  position: absolute;
-  bottom: -2px;
-  left: 0;
-  width: 0;
-  height: 1px;
-  background: #c9901a;
-  transition: width 0.3s ease;
+.group:hover .img-zoom img,
+.img-zoom:hover img {
+  transform: scale(1.04);
 }
-.nav-link:hover::after { width: 100%; }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: #f2f7f2; }
-::-webkit-scrollbar-thumb { background: #c9901a; border-radius: 3px; }
+/* Scroll reveal: opacity + small rise, runs once (Reveal component) */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Skeleton shimmer for loading states */
+@keyframes skeletonShimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, #eee9e0 0%, #f6f2ea 50%, #eee9e0 100%);
+  background-size: 800px 100%;
+  animation: skeletonShimmer 1.5s linear infinite;
+}
+
+/* Hide scrollbar on horizontal carousels but keep swipe */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Slim page scrollbar */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: #f1ede4; }
+::-webkit-scrollbar-thumb { background: #d8cfbf; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #c3b79f; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .card-lift,
+  .img-zoom img,
+  .img-zoom { transition: none !important; }
+  .skeleton { animation: none; }
+  * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
+}

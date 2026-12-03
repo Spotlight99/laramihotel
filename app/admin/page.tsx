@@ -186,16 +186,16 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard title="Occupancy Rate" value={`${stats.occupancyRate}%`} sub={`${stats.occupied} of ${stats.totalRooms} rooms`} icon={Activity} accent={GOLD} />
-        <KpiCard title="Available Rooms" value={String(stats.available)} sub={`${stats.reserved} reserved`} icon={BedDouble} accent="#10B981" />
-        <KpiCard title="Occupied Rooms" value={String(stats.occupied)} sub="Active guests" icon={Users} accent="#334155" />
-        <KpiCard title="Today's Revenue" value={naira(stats.todayRevenue)} sub="Check-ins today" icon={Banknote} accent={GOLD} />
+        <KpiCard title="Occupancy Rate" value={`${stats.occupancyRate}%`} sub={`${stats.occupied} of ${stats.totalRooms} rooms`} icon={Activity} accent={GOLD} href="/admin/rooms" />
+        <KpiCard title="Available Rooms" value={String(stats.available)} sub={`${stats.reserved} reserved`} icon={BedDouble} accent="#10B981" href="/admin/rooms" />
+        <KpiCard title="Occupied Rooms" value={String(stats.occupied)} sub="Active guests" icon={Users} accent="#334155" href="/admin/rooms" />
+        <KpiCard title="Today's Revenue" value={naira(stats.todayRevenue)} sub="Check-ins today" icon={Banknote} accent={GOLD} href="/admin/bookings" />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <KpiCard title="Monthly Revenue" value={naira(stats.monthRevenue)} sub={stats.monthLabel} icon={TrendingUp} accent="#8B5CF6" />
-        <KpiCard title="Expected Check-ins" value={String(stats.checkIns)} sub="Today" icon={ArrowUpRight} accent="#10B981" />
-        <KpiCard title="Expected Check-outs" value={String(stats.checkOuts)} sub="Today" icon={ArrowDownRight} accent="#F59E0B" />
+        <KpiCard title="Monthly Revenue" value={naira(stats.monthRevenue)} sub={stats.monthLabel} icon={TrendingUp} accent="#8B5CF6" href="/admin/bookings" />
+        <KpiCard title="Expected Check-ins" value={String(stats.checkIns)} sub="Today" icon={ArrowUpRight} accent="#10B981" href="/admin/bookings" />
+        <KpiCard title="Expected Check-outs" value={String(stats.checkOuts)} sub="Today" icon={ArrowDownRight} accent="#F59E0B" href="/admin/bookings" />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -340,15 +340,20 @@ function KpiCard({
   sub,
   icon: Icon,
   accent,
+  href,
 }: {
   title: string;
   value: string;
   sub: string;
   icon: React.ElementType;
   accent: string;
+  href: string;
 }) {
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
+    <Link
+      href={href}
+      className="group flex flex-col gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8A96A]/50"
+    >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium uppercase tracking-wider text-slate-500">{title}</span>
         <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: `${accent}1A` }}>
@@ -357,8 +362,11 @@ function KpiCard({
       </div>
       <div>
         <p className="text-2xl font-semibold tracking-tight text-[#0F172A]">{value}</p>
-        <p className="mt-1 text-xs text-slate-400">{sub}</p>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <p className="text-xs text-slate-400">{sub}</p>
+          <ArrowUpRight className="h-3.5 w-3.5 flex-shrink-0 text-slate-300 transition-colors group-hover:text-[#C8A96A]" />
+        </div>
       </div>
-    </div>
+    </Link>
   );
 }

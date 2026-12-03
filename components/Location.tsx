@@ -1,109 +1,99 @@
 "use client";
 
-import Image from "next/image";
+const ADDRESS = "No 10 Chief Chung Street, Aleto Eleme, Rivers State, Nigeria";
+// Approximate coordinates for Aleto, Eleme, Rivers State.
+const LAT = 4.8185;
+const LNG = 7.0922;
+const MAP_SRC = `https://www.openstreetmap.org/export/embed.html?bbox=${LNG - 0.012}%2C${LAT - 0.008}%2C${LNG + 0.012}%2C${LAT + 0.008}&layer=mapnik&marker=${LAT}%2C${LNG}`;
+const OSM_LINK = `https://www.openstreetmap.org/?mlat=${LAT}&mlon=${LNG}#map=15/${LAT}/${LNG}`;
+const DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${LAT},${LNG}`;
 
 const highlights = [
-  { icon: "🛏️", text: "Accommodation, Suites & Studio Rooms" },
-  { icon: "🍽️", text: "Full-service Restaurant" },
-  { icon: "🎤", text: "Karaoke Club & Lounge" },
-  { icon: "✨", text: "Professional Salon Services" },
+  { text: "Rooms, suites & studio accommodation" },
+  { text: "Full-service restaurant" },
+  { text: "Lounge & karaoke club" },
+  { text: "Salon services on site" },
 ];
 
 export default function Location() {
   return (
-    <section id="location" className="py-28 bg-cream">
-      <div className="max-w-7xl mx-auto px-6">
-        {/* Section header */}
-        <div className="text-center mb-16">
-          <p className="text-gold-500 text-xs tracking-[0.35em] uppercase font-body font-light mb-4">
+    <section id="location" className="bg-[#faf8f3] py-20 sm:py-28">
+      <div className="mx-auto max-w-7xl px-6">
+        <div className="mb-12 max-w-2xl">
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-600">
             Find Us
           </p>
-          <div className="ornament-divider">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M7 0L8.3 5.7L14 7L8.3 8.3L7 14L5.7 8.3L0 7L5.7 5.7Z" fill="#c9901a" />
-            </svg>
-          </div>
-          <h2 className="font-display text-forest-900 font-semibold text-4xl md:text-5xl mb-4">
-            Our Location
+          <h2 className="font-display text-3xl font-medium tracking-tight text-forest-950 sm:text-4xl">
+            In the heart of Aleto Eleme
           </h2>
-          <p className="text-forest-600 font-body font-light text-base md:text-lg max-w-xl mx-auto">
-            Located at No 10 Chief Chung Street, Aleto Eleme. A premium destination
-            built by Kelvina with world-class facilities and warm hospitality.
+          <p className="mt-3 text-[15px] leading-relaxed text-forest-700">
+            Easy to reach from Port Harcourt’s business districts and the
+            Eleme–Onne axis — ideal for both business and leisure stays.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          {/* Left: Map placeholder */}
-          <div className="relative rounded-2xl overflow-hidden shadow-xl border border-forest-100 h-96 lg:h-[480px]">
-            {/* Satellite-style map image */}
-            <Image
-              src="https://images.unsplash.com/photo-1524661135-423995f22d0b?w=1000&q=80&auto=format&fit=crop"
-              alt="Map placeholder"
-              fill
-              className="object-cover"
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:items-stretch">
+          {/* Real map embed */}
+          <div className="relative overflow-hidden rounded-2xl border border-forest-900/10 bg-white shadow-[0_10px_40px_rgba(27,36,32,0.08)]">
+            <iframe
+              title="Map showing the location of Kelvina Hotel"
+              src={MAP_SRC}
+              className="h-80 w-full lg:h-full lg:min-h-[440px]"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
             />
-            <div className="absolute inset-0 bg-forest-900/30" />
-
-            {/* Pin */}
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="flex flex-col items-center gap-2">
-                <div className="bg-gold-500 text-white rounded-full p-4 shadow-2xl animate-bounce">
-                  <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5z" />
-                  </svg>
-                </div>
-                <div className="bg-white/95 backdrop-blur rounded-xl px-4 py-2 shadow-xl text-center">
-                  <p className="font-display text-forest-900 text-sm font-semibold">Kelvina Hotel</p>
-                  <p className="text-forest-600 text-xs">Port Harcourt</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Map UI hint */}
-            <div className="absolute bottom-4 right-4 bg-white/90 backdrop-blur rounded-lg p-2 text-xs text-forest-500 font-body shadow">
-              📍 Interactive map coming soon
-            </div>
+            <a
+              href={OSM_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="absolute bottom-3 left-3 rounded-md bg-white/95 px-2.5 py-1 text-[11px] text-forest-600 shadow-sm backdrop-blur transition-colors hover:text-forest-950"
+            >
+              View larger map
+            </a>
           </div>
 
-          {/* Right: Info */}
-          <div>
-            <div className="mb-8">
-              <h3 className="font-display text-forest-900 text-2xl font-semibold mb-3">
-                Strategically Located in Aleto Eleme
-              </h3>
-              <p className="text-forest-600 font-body font-light leading-relaxed text-base mb-4">
-                Kelvina Hotel is situated at No 10 Chief Chung Street in the heart of Aleto Eleme, Rivers State. Our prime location offers easy access to key business areas and is perfect for both business travelers and leisure visitors.
-              </p>
-              <p className="text-forest-600 font-body font-light leading-relaxed text-base">
-                Built by Kelvina, our hotel offers premium accommodations with world-class facilities including a restaurant, lounge, karaoke club, and more.
-              </p>
-            </div>
-
-            {/* Highlights list */}
-            <div className="space-y-4 mb-8">
+          {/* Info */}
+          <div className="flex flex-col gap-6">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {highlights.map((h) => (
-                <div key={h.text} className="flex items-center gap-4 p-4 rounded-xl bg-white border border-forest-50 shadow-sm">
-                  <span className="text-2xl">{h.icon}</span>
-                  <p className="text-forest-700 font-body text-sm">{h.text}</p>
-                </div>
+                <li
+                  key={h.text}
+                  className="flex items-start gap-3 rounded-xl border border-forest-900/10 bg-white p-4"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="mt-0.5 flex-shrink-0 text-gold-600" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                  <span className="text-[13px] leading-snug text-forest-800">{h.text}</span>
+                </li>
               ))}
-            </div>
+            </ul>
 
-            {/* Address card */}
-            <div className="p-5 rounded-2xl bg-forest-900 text-white">
-              <p className="text-gold-400 text-xs tracking-widest uppercase font-body mb-3">Address</p>
-              <p className="font-display text-lg mb-1">Kelvina Hotel</p>
-              <p className="text-white/60 font-body font-light text-sm">
-                No 10 Chief Chung Street, Aleto Eleme,<br />
-                Rivers State, Nigeria
+            <div className="rounded-2xl bg-forest-950 p-6 text-white">
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-300">
+                Address
               </p>
-              <div className="mt-4 flex items-center gap-3">
+              <p className="font-display text-lg">{ADDRESS}</p>
+
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <a
+                  href={DIRECTIONS}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-forest-950 transition-colors hover:bg-white/90"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
+                  </svg>
+                  Get directions
+                </a>
                 <a
                   href="tel:+2348146800508"
-                  className="flex items-center gap-2 text-gold-400 hover:text-gold-300 text-sm font-body transition-colors"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-white/25 px-5 py-2.5 text-[13px] font-medium text-white transition-colors hover:border-white/50"
                 >
-                  <span>📞</span>
-                  +234 8146800508
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+                  </svg>
+                  +234 814 680 0508
                 </a>
               </div>
             </div>

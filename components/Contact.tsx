@@ -36,101 +36,87 @@ const contactChannels = [
 
 export default function Contact() {
   return (
-    <section id="contact" className="py-28 bg-forest-900 relative overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-px bg-gold-500/20" />
-        <div className="absolute top-20 right-10 w-64 h-64 rounded-full bg-gold-500/5 blur-3xl" />
-        <div className="absolute bottom-10 left-10 w-80 h-80 rounded-full bg-forest-700/20 blur-3xl" />
-      </div>
-
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-        <div className="text-center mb-16">
-          <p className="text-gold-400 text-xs tracking-[0.35em] uppercase font-body font-light mb-4">
+    <section id="contact" className="bg-[#faf8f3] py-20 sm:py-28">
+      <div className="mx-auto max-w-7xl px-6">
+        <div className="mb-12 max-w-2xl">
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-600">
             Contact
           </p>
-          <div className="ornament-divider">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M7 0L8.3 5.7L14 7L8.3 8.3L7 14L5.7 8.3L0 7L5.7 5.7Z" fill="#c9901a" />
-            </svg>
-          </div>
-          <h2 className="font-display text-white font-semibold text-4xl md:text-5xl mb-4">
-            Get in Touch
+          <h2 className="font-display text-3xl font-medium tracking-tight text-forest-950 sm:text-4xl">
+            Get in touch
           </h2>
-          <p className="text-white/55 font-body font-light text-base md:text-lg max-w-xl mx-auto">
-            Questions about a room, an event, or a stay? Reach our reception team
+          <p className="mt-3 text-[15px] leading-relaxed text-forest-700">
+            Questions about a room, an event or a stay? Reach our reception team
             directly, or reserve online in a few steps.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-10">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
           {/* Contact channels */}
-          <div className="lg:col-span-3 space-y-4">
+          <div className="space-y-3 lg:col-span-3">
             {contactChannels.map((c) => (
               <a
                 key={c.label}
                 href={c.href}
                 target={c.href.startsWith("http") ? "_blank" : undefined}
                 rel={c.href.startsWith("http") ? "noopener noreferrer" : undefined}
-                className="group flex items-center gap-5 p-6 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/[0.08] hover:border-gold-500/30 transition-all duration-300"
+                className="group flex items-center gap-4 rounded-2xl border border-forest-900/10 bg-white p-5 transition-shadow hover:shadow-md"
               >
-                <div className="w-14 h-14 rounded-2xl bg-gold-500/15 text-gold-400 flex items-center justify-center flex-shrink-0">
+                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-gold-500/10 text-gold-600">
                   {c.icon}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-white/40 text-xs font-body uppercase tracking-wider mb-0.5">
+                  <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-forest-500">
                     {c.label}
                   </p>
-                  <p className="text-white font-body font-medium text-base truncate">{c.value}</p>
-                  <p className="text-white/45 font-body font-light text-xs mt-0.5">{c.note}</p>
+                  <p className="truncate text-[15px] font-medium text-forest-950">{c.value}</p>
+                  <p className="mt-0.5 text-xs text-forest-500">{c.note}</p>
                 </div>
               </a>
             ))}
 
-            <div className="flex items-center gap-5 p-6 rounded-2xl bg-white/5 border border-white/10">
-              <div className="w-14 h-14 rounded-2xl bg-gold-500/15 text-gold-400 flex items-center justify-center flex-shrink-0">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="w-6 h-6">
+            <div className="flex items-center gap-4 rounded-2xl border border-forest-900/10 bg-white p-5">
+              <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-gold-500/10 text-gold-600">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-6 w-6" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"
-                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
                 </svg>
               </div>
               <div className="min-w-0">
-                <p className="text-white/40 text-xs font-body uppercase tracking-wider mb-0.5">
+                <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-forest-500">
                   Visit us
                 </p>
-                <p className="text-white font-body font-medium text-base">
-                  No 10 Chief Chung Street, Aleto Eleme
-                </p>
-                <p className="text-white/45 font-body font-light text-xs mt-0.5">
-                  Rivers State, Nigeria
-                </p>
+                <p className="text-[15px] font-medium text-forest-950">No 10 Chief Chung Street, Aleto Eleme</p>
+                <p className="mt-0.5 text-xs text-forest-500">Rivers State, Nigeria</p>
               </div>
             </div>
           </div>
 
           {/* Reserve online */}
           <div className="lg:col-span-2">
-            <div className="h-full flex flex-col justify-between p-8 rounded-2xl bg-gradient-to-br from-gold-500/15 to-transparent border border-gold-500/25">
+            <div className="flex h-full flex-col justify-between rounded-2xl bg-forest-950 p-8">
               <div>
-                <h3 className="font-display text-white text-2xl font-semibold mb-3">Ready to book?</h3>
-                <p className="text-white/60 font-body font-light text-sm leading-relaxed mb-6">
+                <h3 className="mb-3 font-display text-2xl font-medium text-white">Ready to book?</h3>
+                <p className="mb-6 text-sm leading-relaxed text-white/60">
                   Check live availability for your dates and reserve in a few steps.
                   Payment is confirmed over WhatsApp with your receipt.
                 </p>
-                <ul className="space-y-2 text-white/55 font-body font-light text-sm">
-                  <li>Live room availability</li>
-                  <li>Instant booking reference</li>
-                  <li>Free cancellation up to 24 hours before check-in</li>
+                <ul className="space-y-2.5 text-sm text-white/70">
+                  {["Live room availability", "Instant booking reference", "Free cancellation up to 24h before check-in"].map((t) => (
+                    <li key={t} className="flex items-start gap-2.5">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="mt-0.5 flex-shrink-0 text-gold-400" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                      </svg>
+                      {t}
+                    </li>
+                  ))}
                 </ul>
               </div>
               <Link
-                href="/booking"
-                className="btn-gold mt-8 inline-flex items-center justify-center text-forest-900 font-bold font-body tracking-wider text-sm uppercase py-4 rounded-xl"
+                href="#rooms"
+                className="btn-gold mt-8 inline-flex items-center justify-center rounded-full py-3.5 text-sm font-semibold"
               >
-                Book a Room
+                Book a room
               </Link>
             </div>
           </div>
