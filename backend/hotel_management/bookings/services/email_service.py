@@ -1,15 +1,21 @@
 """Booking confirmation email via EmailJS.
 
 EmailJS is used rather than SMTP because it works from a serverless/free-tier
-host with no mailbox setup: the template and sender live in the EmailJS
-dashboard, and we just POST the variables. If EmailJS is not configured the
-send is skipped quietly so booking creation never fails because of email.
+host with no mailbox setup. The EmailJS template body is a single
+``{{{html}}}`` placeholder, so the full message is rendered here (see
+``email_templates``) and passed in as one variable — otherwise the email goes
+out with an empty body.
+
+If EmailJS is not configured the send is skipped quietly so booking creation
+never fails because of email.
 """
 
 import logging
 
 import requests
 from django.conf import settings
+
+from . import email_templates
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +36,30 @@ def send_booking_confirmation(booking) -> bool:
         logger.info("EmailJS not configured; skipping booking confirmation email.")
         return False
 
-    reference = booking.reference or str(booking.pk)
+    hotel = getattr(booking.room, "hotel", None)
+    reservation_url = (
+        f"{settings.FRONTEND_BASE_URL}/reservation"
+        f"?id={booking.pk}&email={booking.guest_email}"
+    )
+
+    html_body = email_templates.build_html(
+        booking, hotel=hotel, reservation_url=reservation_url
+    )
+    plain_body = email_templates.build_plain(
+        booking, hotel=hotel, reservation_url=reservation_url
+    )
+
     template_params = {
         "to_email": booking.guest_email,
         "to_name": booking.guest_name,
-        "booking_reference": reference,
+        "subject": email_templates.build_subject(booking),
+        "preheader": email_templates.build_preheader(
+            booking, settings.HOTEL_CURRENCY
+        ),
+        # Triple-braced in the template so this HTML is injected raw.
+        "html": html_body,
+        "plain": plain_body,
+        "booking_reference": booking.reference or str(booking.pk),
         "guest_name": booking.guest_name,
         "room_number": booking.room.room_number,
         "room_type": booking.room.room_type,
@@ -45,8 +70,8 @@ def send_booking_confirmation(booking) -> bool:
         "total_price": f"{booking.total_price:,.2f}",
         "currency": settings.HOTEL_CURRENCY,
         "payment_status": booking.get_payment_status_display(),
-        "reservation_url": f"{settings.FRONTEND_BASE_URL}/reservation?id={booking.pk}&email={booking.guest_email}",
-        "hotel_name": "Kelvina Holiday Hotel",
+        "reservation_url": reservation_url,
+        "hotel_name": getattr(hotel, "name", "Kelvina Hotel"),
         "hotel_phone": settings.MANAGER_WHATSAPP,
     }
 

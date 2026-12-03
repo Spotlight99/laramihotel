@@ -62,5 +62,40 @@ class BookingConfirmationEmailTests(TestCase):
         post.assert_called_once()
         payload = post.call_args.kwargs["json"]
         self.assertEqual(payload["service_id"], "service_x")
-        self.assertEqual(payload["template_params"]["to_email"], "ada@example.com")
-        self.assertEqual(payload["template_params"]["booking_reference"], self.booking.reference)
+        params = payload["template_params"]
+        self.assertEqual(params["to_email"], "ada@example.com")
+        self.assertEqual(params["booking_reference"], self.booking.reference)
+
+        # The EmailJS template body is {{{html}}}, so a real, non-empty body
+        # must be sent — an empty html is the bug this guards against.
+        self.assertIn("<!DOCTYPE html>", params["html"])
+        self.assertIn(self.booking.reference, params["html"])
+        self.assertIn("Ada", params["html"])
+        self.assertIn("Total", params["html"])
+        self.assertIn(self.booking.reference, params["plain"])
+        self.assertTrue(params["subject"])
+        self.assertNotIn("{{{", params["html"])
+
+    @override_settings(
+        EMAILJS_SERVICE_ID="service_x",
+        EMAILJS_TEMPLATE_ID="template_x",
+        EMAILJS_PUBLIC_KEY="public_x",
+        EMAILJS_PRIVATE_KEY="private_x",
+    )
+    def test_includes_private_key_when_set(self):
+        response = mock.Mock(status_code=200, text="OK")
+        with mock.patch("requests.post", return_value=response) as post:
+            email_service.send_booking_confirmation(self.booking)
+        self.assertEqual(post.call_args.kwargs["json"]["accessToken"], "private_x")
+
+    @override_settings(
+        EMAILJS_SERVICE_ID="service_x",
+        EMAILJS_TEMPLATE_ID="template_x",
+        EMAILJS_PUBLIC_KEY="public_x",
+        EMAILJS_PRIVATE_KEY="",
+    )
+    def test_returns_false_on_api_error(self):
+        response = mock.Mock(status_code=422, text="bad recipient")
+        with mock.patch("requests.post", return_value=response):
+            sent = email_service.send_booking_confirmation(self.booking)
+        self.assertFalse(sent)
