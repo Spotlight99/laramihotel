@@ -78,6 +78,7 @@ export default function BookingsManagement() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [search, setSearch] = useState('');
@@ -93,6 +94,7 @@ export default function BookingsManagement() {
       setError(null);
     } catch (err: any) {
       setError(err?.message || 'Failed to load bookings');
+      setSessionExpired(err?.name === 'SessionExpiredError');
     } finally {
       setLoading(false);
     }
@@ -133,6 +135,7 @@ export default function BookingsManagement() {
   ) => {
     setActionLoading(booking.id);
     setActionError(null);
+    setSessionExpired(false);
     try {
       if (action === 'confirm') await adminAPI.confirmBooking(booking.id);
       if (action === 'checkin') await adminAPI.checkInGuest(booking.id);
@@ -143,6 +146,7 @@ export default function BookingsManagement() {
       setConfirmingCancel(false);
     } catch (err: any) {
       setActionError(err?.message || 'Action failed');
+      setSessionExpired(err?.name === 'SessionExpiredError');
     } finally {
       setActionLoading(null);
     }
@@ -151,12 +155,14 @@ export default function BookingsManagement() {
   const setPayment = async (booking: Booking, paymentStatus: string) => {
     setActionLoading(booking.id);
     setActionError(null);
+    setSessionExpired(false);
     try {
       await adminAPI.markPaid(booking.id, paymentStatus);
       await load();
       setSelected(null);
     } catch (err: any) {
       setActionError(err?.message || 'Could not update payment');
+      setSessionExpired(err?.name === 'SessionExpiredError');
     } finally {
       setActionLoading(null);
     }
@@ -171,6 +177,17 @@ export default function BookingsManagement() {
 
       {error && <ErrorNote message={error} />}
       {actionError && <ErrorNote message={actionError} />}
+      {sessionExpired && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span>Your session has expired, so that change wasn’t saved.</span>
+          <a
+            href="/admin/login"
+            className="rounded-full bg-[#C8A96A] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#b8871f]"
+          >
+            Sign in again
+          </a>
+        </div>
+      )}
 
       {/* Search */}
       <div className="flex flex-col gap-3 sm:flex-row">

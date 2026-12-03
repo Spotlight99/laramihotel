@@ -7,6 +7,34 @@ interface FetchOptions extends RequestInit {
   skipContentType?: boolean;
 }
 
+/** Thrown when the manager session has expired or is missing (401/403). */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Your session has expired. Please sign in again.');
+    this.name = 'SessionExpiredError';
+  }
+}
+
+/** Turn a DRF error body into one readable sentence. */
+function friendlyMessage(data: any, status: number): string {
+  if (typeof data === 'string' && data.trim()) return data;
+  if (data && typeof data === 'object') {
+    if (typeof data.detail === 'string') return data.detail;
+    if (typeof data.error === 'string') return data.error;
+    if (Array.isArray(data.non_field_errors) && data.non_field_errors.length) {
+      return String(data.non_field_errors[0]);
+    }
+    // { field: ["msg", ...] } → "field: msg"
+    const firstKey = Object.keys(data)[0];
+    if (firstKey) {
+      const v = data[firstKey];
+      const msg = Array.isArray(v) ? v[0] : v;
+      if (msg) return `${firstKey}: ${msg}`;
+    }
+  }
+  return `Request failed (${status}). Please try again.`;
+}
+
 export const makeAuthenticatedRequest = async (
   endpoint: string,
   options: FetchOptions = {}
@@ -42,7 +70,7 @@ export const makeAuthenticatedRequest = async (
   if (!response.ok) {
     const contentType = response.headers.get('content-type');
     let errorData: any = null;
-    
+
     try {
       if (contentType?.includes('application/json')) {
         errorData = await response.json();
@@ -53,11 +81,12 @@ export const makeAuthenticatedRequest = async (
       errorData = `HTTP ${response.status}`;
     }
 
-    // Create a proper error message
-    const error = new Error(
-      typeof errorData === 'string' ? errorData : JSON.stringify(errorData)
-    );
-    throw error;
+    // Expired / missing session: show a clear message, not raw {"detail":...}.
+    if (response.status === 401 || response.status === 403) {
+      throw new SessionExpiredError();
+    }
+
+    throw new Error(friendlyMessage(errorData, response.status));
   }
 
   const contentType = response.headers.get('content-type');
