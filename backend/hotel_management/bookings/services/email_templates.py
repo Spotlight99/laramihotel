@@ -116,14 +116,14 @@ def _price_rows(booking, currency: str) -> str:
     amount = _money(rate if rate > 0 else total, currency)
     rows = [
         f'<tr>'
-        f'<td style="padding:2px 0;font-size:14px;color:{INK};">{label}</td>'
-        f'<td align="right" style="padding:2px 0 2px 16px;font-size:14px;color:{INK};'
+        f'<td style="padding:0 0 4px 0;font-size:15px;color:{INK};">{label}</td>'
+        f'<td align="right" style="padding:0 0 4px 20px;font-size:15px;color:{INK};'
         f'white-space:nowrap;">{amount}</td>'
         f'</tr>'
     ]
     qty = f"\u00d7 {nights_label}" if rate > 0 else f"{nights_label}"
     rows.append(
-        f'<tr><td colspan="2" style="padding:0 0 8px 0;font-size:12px;color:{MUTED};">'
+        f'<tr><td colspan="2" style="padding:0 0 20px 0;font-size:13px;color:{MUTED};">'
         f'{qty}</td></tr>'
     )
 
@@ -133,8 +133,8 @@ def _price_rows(booking, currency: str) -> str:
     )
     rows.append(
         f'<tr>'
-        f'<td style="padding-top:12px;font-size:15px;font-weight:bold;color:{INK};">Total</td>'
-        f'<td align="right" style="padding-top:12px;padding-left:16px;font-size:15px;'
+        f'<td style="padding-top:16px;font-size:16px;font-weight:bold;color:{INK};">Total</td>'
+        f'<td align="right" style="padding-top:16px;padding-left:20px;font-size:16px;'
         f'font-weight:bold;color:{INK};white-space:nowrap;">{_money(total, currency)}</td>'
         f'</tr>'
     )
@@ -142,26 +142,16 @@ def _price_rows(booking, currency: str) -> str:
         # Prices are VAT-inclusive: this line is informational and is NOT added
         # to the total above.
         rows.append(
-            f'<tr><td colspan="2" align="right" style="padding-top:4px;font-size:12px;'
+            f'<tr><td colspan="2" align="right" style="padding-top:6px;font-size:12px;'
             f'color:{MUTED};">Includes VAT (7.5%): {_money(vat, currency)}</td></tr>'
         )
     return "".join(rows)
 
 
-def _kv_row(label: str, value: str, muted: bool = False) -> str:
-    colour = MUTED if muted else INK
-    return (
-        f'<tr>'
-        f'<td style="padding:4px 0;font-size:14px;color:{colour};">{label}</td>'
-        f'<td align="right" style="padding:4px 0;font-size:14px;color:{colour};">{value}</td>'
-        f'</tr>'
-    )
-
-
 def _label(text: str) -> str:
     return (
-        f'<div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;'
-        f'color:{MUTED};padding-bottom:4px;">{text}</div>'
+        f'<div style="font-size:11px;line-height:1.4;letter-spacing:1.6px;text-transform:uppercase;'
+        f'color:{MUTED};padding-bottom:6px;">{text}</div>'
     )
 
 
@@ -205,12 +195,12 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
     if reservation_url:
         button = f"""
               <tr>
-                <td style="padding:8px 40px 36px 40px;">
+                <td class="px" style="padding:28px 40px 40px 40px;">
                   <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                     <tr>
                       <td align="center" bgcolor="{GOLD}" style="border-radius:4px;">
                         <a href="{escape(reservation_url)}"
-                           style="display:inline-block;padding:13px 26px;font-family:Arial,Helvetica,sans-serif;
+                           style="display:inline-block;padding:14px 30px;font-family:Arial,Helvetica,sans-serif;
                                   font-size:14px;font-weight:bold;letter-spacing:0.4px;color:{GOLD_INK};
                                   text-decoration:none;">View your reservation</a>
                       </td>
@@ -234,14 +224,15 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
        Inline styles are the base (for clients that strip <head>); these
        media queries only tighten them on narrow screens. */
     @media only screen and (max-width: 480px) {{
-      .wrap {{ padding: 20px 8px !important; }}
-      .card {{ width: 100% !important; max-width: 100% !important; }}
-      .px {{ padding-left: 22px !important; padding-right: 22px !important; }}
-      .px-top {{ padding-top: 24px !important; }}
+      .wrap {{ padding: 24px 16px !important; }}
+      .card {{ width: 100% !important; max-width: 100% !important; border-radius: 8px !important; }}
+      .px {{ padding-left: 24px !important; padding-right: 24px !important; }}
+      .px-top {{ padding-top: 28px !important; }}
+      .details-inner {{ padding: 22px 20px !important; }}
       .h1 {{ font-size: 24px !important; line-height: 1.3 !important; }}
-      .date-col {{ display: block !important; width: 100% !important; padding: 0 0 14px 0 !important; }}
+      .date-col {{ display: block !important; width: 100% !important; padding: 0 0 16px 0 !important; }}
       .date-divider {{ border-left: 0 !important; border-top: 1px solid {HAIRLINE} !important;
-                      padding: 14px 0 0 0 !important; }}
+                      padding: 16px 0 0 0 !important; }}
     }}
   </style>
 </head>
@@ -250,39 +241,40 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{GROUND};">
     <tr>
-      <td align="center" class="wrap" style="padding:32px 12px;">
+      <td align="center" class="wrap" style="padding:40px 16px;">
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="card"
-               style="width:600px;max-width:600px;background:{CARD};border:1px solid {HAIRLINE};">
+               style="width:600px;max-width:600px;background:{CARD};border:1px solid {HAIRLINE};
+                      border-radius:8px;overflow:hidden;">
 
           <!-- Brand -->
           <tr>
-            <td class="px" style="padding:36px 40px 0 40px;">
+            <td class="px" style="padding:40px 40px 0 40px;">
               <div style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:bold;
                           letter-spacing:0.5px;color:{INK};">{hotel_name}</div>
               <div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:2px;
-                          text-transform:uppercase;color:{MUTED};padding-top:4px;">{escape(city)}</div>
-              <div style="height:2px;width:44px;background:{GOLD};margin-top:16px;font-size:0;line-height:0;">&nbsp;</div>
+                          text-transform:uppercase;color:{MUTED};padding-top:6px;">{escape(city)}</div>
+              <div style="height:2px;width:44px;background:{GOLD};margin-top:20px;font-size:0;line-height:0;">&nbsp;</div>
             </td>
           </tr>
 
           <!-- Headline -->
           <tr>
-            <td class="px" style="padding:24px 40px 0 40px;">
+            <td class="px" style="padding:32px 40px 0 40px;">
               <div class="h1" style="font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.25;
                           color:{INK};">Booking confirmed</div>
-              <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;
-                          color:{MUTED};padding-top:8px;">Hi {guest}, thank you for booking with us.
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;
+                          color:{MUTED};padding-top:12px;">Hi {guest}, thank you for booking with us.
                 Here are your stay details.</div>
             </td>
           </tr>
 
           <!-- Details card -->
           <tr>
-            <td class="px" style="padding:24px 40px 0 40px;">
+            <td class="px" style="padding:32px 40px 0 40px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
-                     style="background:{GROUND};border:1px solid {HAIRLINE};">
+                     style="background:{GROUND};border:1px solid {HAIRLINE};border-radius:6px;">
                 <tr>
-                  <td style="padding:20px 22px;">
+                  <td class="details-inner" style="padding:24px 24px;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td style="font-family:Arial,Helvetica,sans-serif;">
@@ -299,15 +291,15 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
                     </table>
 
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
-                           style="margin-top:20px;font-family:Arial,Helvetica,sans-serif;">
+                           style="margin-top:24px;font-family:Arial,Helvetica,sans-serif;">
                       <tr>
-                        <td width="50%" valign="top" class="date-col" style="padding-right:12px;">
+                        <td width="50%" valign="top" class="date-col" style="padding-right:16px;">
                           {_label("Check-in")}
                           <div style="font-size:15px;color:{INK};">{_long_date(booking.check_in)}</div>
                           <div style="font-size:13px;color:{MUTED};">from 14:00</div>
                         </td>
                         <td width="50%" valign="top" class="date-col date-divider"
-                            style="padding-left:12px;border-left:1px solid {HAIRLINE};">
+                            style="padding-left:16px;border-left:1px solid {HAIRLINE};">
                           {_label("Check-out")}
                           <div style="font-size:15px;color:{INK};">{_long_date(booking.check_out)}</div>
                           <div style="font-size:13px;color:{MUTED};">by 11:00</div>
@@ -316,9 +308,9 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
                     </table>
 
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
-                           style="margin-top:20px;font-family:Arial,Helvetica,sans-serif;">
+                           style="margin-top:24px;font-family:Arial,Helvetica,sans-serif;">
                       <tr>
-                        <td style="font-size:14px;color:{INK};padding-bottom:3px;">{room_label}</td>
+                        <td style="font-size:15px;color:{INK};padding-bottom:4px;">{room_label}</td>
                       </tr>
                       <tr>
                         <td style="font-size:14px;color:{MUTED};">{guests_label} \u00b7
@@ -333,7 +325,7 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
 
           <!-- Price breakdown -->
           <tr>
-            <td class="px" style="padding:20px 40px 0 40px;">
+            <td class="px" style="padding:32px 40px 0 40px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
                      style="font-family:Arial,Helvetica,sans-serif;">
                 {_price_rows(booking, currency)}
@@ -343,10 +335,10 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
 
           <!-- What happens next -->
           <tr>
-            <td class="px" style="padding:28px 40px 0 40px;font-family:Arial,Helvetica,sans-serif;">
-              <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:{MUTED};
-                          padding-bottom:10px;">What happens next</div>
-              <div style="font-size:14px;line-height:1.7;color:{INK};">
+            <td class="px" style="padding:32px 40px 0 40px;font-family:Arial,Helvetica,sans-serif;">
+              <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:{MUTED};
+                          padding-bottom:12px;">What happens next</div>
+              <div style="font-size:14px;line-height:1.75;color:{INK};">
                 We are holding your room for the dates above. Please arrive after 14:00 on your
                 check-in day and bring a valid ID. To settle payment or ask anything before you
                 travel, message us on {wa_anchor}.
@@ -358,16 +350,16 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
 
           <!-- Contact + footer -->
           <tr>
-            <td class="px" style="padding:0 40px 8px 40px;border-top:1px solid {HAIRLINE};">
-              <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.7;
-                          color:{MUTED};padding-top:20px;">
+            <td class="px" style="padding:0 40px;border-top:1px solid {HAIRLINE};">
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.75;
+                          color:{MUTED};padding-top:28px;">
                 {hotel_address}<br>{contact_line}
               </div>
             </td>
           </tr>
           <tr>
-            <td class="px" style="padding:16px 40px 32px 40px;">
-              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;
+            <td class="px" style="padding:20px 40px 36px 40px;">
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.7;
                           color:{MUTED};">
                 You are receiving this because you booked a stay at {hotel_name}.
                 Booking reference {reference}.
