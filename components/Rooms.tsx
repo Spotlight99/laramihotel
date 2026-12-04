@@ -266,8 +266,8 @@ export default function Rooms() {
             Find your room
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-forest-700">
-            Every rate includes VAT and service, with no booking fees. Cancel free of charge any
-            time before check-in.
+            Every rate includes VAT and service, with no booking fees. Free cancellation up to 24
+            hours before check-in.
           </p>
         </div>
 
