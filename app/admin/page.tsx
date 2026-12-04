@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -75,24 +75,47 @@ export default function AdminDashboard() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const firstLoad = useRef(true);
+
+  const load = useCallback(async () => {
+    if (!firstLoad.current) setRefreshing(true);
+    try {
+      const [roomsData, bookingsData] = await Promise.all([
+        adminAPI.getAllRooms(),
+        adminAPI.getAllBookings(),
+      ]);
+      setRooms(Array.isArray(roomsData) ? roomsData : []);
+      setBookings(Array.isArray(bookingsData) ? bookingsData : []);
+      setUpdatedAt(new Date());
+      setError(null);
+    } catch (err: any) {
+      if (firstLoad.current) setError(err?.message || 'Failed to load dashboard data');
+    } finally {
+      firstLoad.current = false;
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const [roomsData, bookingsData] = await Promise.all([
-          adminAPI.getRooms(),
-          adminAPI.getAllBookings(),
-        ]);
-        setRooms(Array.isArray(roomsData) ? roomsData : roomsData.results ?? []);
-        setBookings(Array.isArray(bookingsData) ? bookingsData : []);
-      } catch (err: any) {
-        setError(err?.message || 'Failed to load dashboard data');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+    load();
+    // Refresh when the tab regains focus, and every 30s while it is visible,
+    // so new bookings and status changes appear without a manual reload.
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    const id = window.setInterval(onFocus, 30_000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+      window.clearInterval(id);
+    };
+  }, [load]);
 
   const stats = useMemo(() => {
     const totalRooms = rooms.length;
@@ -104,7 +127,10 @@ export default function AdminDashboard() {
 
     const today = localDateKey();
     const now = new Date();
-    const paidStatuses = ['CONFIRMED', 'CHECKED_IN', 'COMPLETED'];
+    // A booking counts as revenue once it is paid: the guest has checked in
+    // (payment taken on arrival) or completed their stay. Pending/unconfirmed
+    // and cancelled bookings are never counted.
+    const paidStatuses = ['CHECKED_IN', 'CHECKED_OUT', 'COMPLETED'];
     const paid = bookings.filter((b) => paidStatuses.includes(b.status));
 
     const todayRevenue = paid
@@ -124,9 +150,15 @@ export default function AdminDashboard() {
 
     const monthLabel = now.toLocaleString('en-US', { month: 'long', year: 'numeric' });
 
-    const checkIns = bookings.filter((b) => b.check_in === today && b.status === 'CONFIRMED').length;
+    const dayOf = (v?: string | null) => (v || '').slice(0, 10);
+    // "Expected" means still to happen today: a confirmed guest who has not
+    // arrived yet, and an in-house guest who has not departed yet. Already
+    // checked-in / checked-out bookings are not expected — they happened.
+    const checkIns = bookings.filter(
+      (b) => dayOf(b.check_in) === today && b.status === 'CONFIRMED'
+    ).length;
     const checkOuts = bookings.filter(
-      (b) => b.check_out === today && ['CHECKED_IN', 'CONFIRMED'].includes(b.status)
+      (b) => dayOf(b.check_out) === today && b.status === 'CHECKED_IN'
     ).length;
 
     return {
@@ -139,7 +171,7 @@ export default function AdminDashboard() {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const totals = new Array(12).fill(0);
     bookings
-      .filter((b) => ['CONFIRMED', 'CHECKED_IN', 'COMPLETED'].includes(b.status))
+      .filter((b) => ['CHECKED_IN', 'CHECKED_OUT', 'COMPLETED'].includes(b.status))
       .forEach((b) => {
         const d = parseDateOnly(b.check_in || b.created_at);
         if (d) totals[d.getMonth()] += Number(b.total_price || 0);
@@ -159,17 +191,18 @@ export default function AdminDashboard() {
     [rooms]
   );
 
+  // Busiest check-in days: count of paid stays starting on each weekday.
+  // Shown as a real count, not a meaningless "relative load" percentage.
   const weekly = useMemo(() => {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const counts = new Array(7).fill(0);
     bookings
-      .filter((b) => ['CONFIRMED', 'CHECKED_IN'].includes(b.status))
+      .filter((b) => ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED'].includes(b.status))
       .forEach((b) => {
         const d = parseDateOnly(b.check_in);
         if (d) counts[d.getDay()] += 1;
       });
-    const max = Math.max(...counts, 1);
-    return days.map((day, i) => ({ day, rate: Math.round((counts[i] / max) * 100) }));
+    return days.map((day, i) => ({ day, stays: counts[i] }));
   }, [bookings]);
 
   const recent = useMemo(
@@ -185,6 +218,14 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-5">
+      <div className="flex items-center justify-end gap-1.5 text-xs text-slate-400">
+        <span className={`h-1.5 w-1.5 rounded-full ${refreshing ? 'animate-pulse bg-amber-400' : 'bg-emerald-400'}`} />
+        {refreshing
+          ? 'Refreshing…'
+          : updatedAt
+            ? `Live · updated ${updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+            : 'Live'}
+      </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard title="Occupancy Rate" value={`${stats.occupancyRate}%`} sub={`${stats.occupied} of ${stats.totalRooms} rooms`} icon={Activity} accent={GOLD} href="/admin/rooms" />
         <KpiCard title="Available Rooms" value={String(stats.available)} sub={`${stats.reserved} reserved`} icon={BedDouble} accent="#10B981" href="/admin/rooms" />
@@ -248,15 +289,15 @@ export default function AdminDashboard() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-5">
-          <h3 className="text-sm font-semibold text-[#0F172A]">Weekly Occupancy</h3>
-          <p className="mb-4 text-xs text-slate-400">Active bookings by check-in day</p>
+          <h3 className="text-sm font-semibold text-[#0F172A]">Check-ins by Day</h3>
+          <p className="mb-4 text-xs text-slate-400">Number of stays starting on each weekday</p>
           <ResponsiveContainer width="100%" height={140}>
             <BarChart data={weekly} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
               <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} domain={[0, 100]} />
-              <Tooltip formatter={(v: any) => [`${v}%`, 'Relative load']} />
-              <Bar dataKey="rate" radius={[6, 6, 0, 0]} fill={GOLD} fillOpacity={0.85} />
+              <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} allowDecimals={false} width={28} />
+              <Tooltip formatter={(v: any) => [`${v} ${Number(v) === 1 ? 'stay' : 'stays'}`, 'Check-ins']} />
+              <Bar dataKey="stays" radius={[6, 6, 0, 0]} fill={GOLD} fillOpacity={0.85} />
             </BarChart>
           </ResponsiveContainer>
         </div>

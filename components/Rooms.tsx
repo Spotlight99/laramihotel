@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { roomsAPI } from "@/lib/api";
 
 interface Room {
@@ -11,7 +11,7 @@ interface Room {
   price_per_night: string;
   status: string;
   capacity: number;
-  amenities: string[];
+  amenities: string[] | string;
   description: string;
   image_url: string;
 }
@@ -24,12 +24,60 @@ const TYPE_LABEL: Record<string, string> = {
   STUDIO: "Studio",
 };
 
-// Clean fallback imagery so a fresh install never renders a broken image.
-const FALLBACK_IMAGE =
-  "https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1200&q=80&auto=format&fit=crop";
+// A short positioning line per category. Deliberately makes no feature claim —
+// the verified amenities are listed separately in the facts line.
+const TYPE_POSITION: Record<string, string> = {
+  STANDARD: "Our everyday room for a straightforward, comfortable stay.",
+  DELUXE: "A step up in space and comfort.",
+  EXECUTIVE: "Extra room to work or unwind.",
+  SUITE: "Our most spacious room.",
+  STUDIO: "Compact and self-contained.",
+};
+
+// One representative image per category, used only when a room has no photo of
+// its own. Keeping it per-type means ten standard rooms never show ten random
+// stock shots — the group shows one image that stands for the category.
+const TYPE_IMAGES: Record<string, string[]> = {
+  STANDARD: [
+    "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1200&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=1200&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1595576508898-0ad5c879a061?w=1200&q=80&auto=format&fit=crop",
+  ],
+  DELUXE: [
+    "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1200&q=80&auto=format&fit=crop",
+  ],
+  EXECUTIVE: [
+    "https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1200&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&q=80&auto=format&fit=crop",
+  ],
+  SUITE: [
+    "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1200&q=80&auto=format&fit=crop",
+  ],
+  STUDIO: [
+    "https://images.unsplash.com/photo-1595576508898-0ad5c879a061?w=1200&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=1200&q=80&auto=format&fit=crop",
+  ],
+};
+
+const FALLBACK_IMAGE = TYPE_IMAGES.STANDARD[0];
+
+// Pick a stable placeholder for a room without a photo. Using the room number as
+// the seed means two "Standard Room" entries never fall back to the same image.
+function fallbackFor(type: string, seed: string): string {
+  const pool = TYPE_IMAGES[type] || TYPE_IMAGES.STANDARD;
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return pool[h % pool.length];
+}
 
 const naira = (v: string | number) =>
-  new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(Number(v) || 0);
+  new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 0,
+  }).format(Number(v) || 0);
 
 // All dates are handled as LOCAL calendar dates built from Y/M/D components.
 // Never use toISOString() here: it converts to UTC and shifts the day backwards
@@ -46,6 +94,48 @@ const nightCount = (a: string, b: string) => {
   const ms = new Date(b + "T00:00:00").getTime() - new Date(a + "T00:00:00").getTime();
   return Math.max(0, Math.round(ms / 86_400_000));
 };
+
+// Turn the backend's free-text amenities ("AC \r\nFREE WIFI", "WIFI") into a
+// clean, de-duplicated, human-readable list.
+function cleanAmenities(raw: string[] | string | undefined | null): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  // The backend may serialise amenities as a list or as one free-text string.
+  const entries: string[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  for (const entry of entries) {
+    for (const part of String(entry).split(/[\r\n,;/]+/)) {
+      const s = part.trim();
+      if (!s) continue;
+      const lower = s.toLowerCase();
+      let label = s;
+      if (/^(ac|a\/c|air ?con(dition(er|ing)?)?)$/.test(lower)) label = "Air conditioning";
+      else if (/wi-?fi|wireless|internet/.test(lower)) label = "Free Wi-Fi";
+      else if (/tv|television|satellite/.test(lower)) label = "TV";
+      else if (/hot water|water heater|geyser/.test(lower)) label = "Hot water";
+      else if (/breakfast/.test(lower)) label = "Breakfast";
+      else if (/parking|car park/.test(lower)) label = "Parking";
+      else label = s.charAt(0).toUpperCase() + s.slice(1);
+      const key = label.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(label);
+      }
+    }
+  }
+  return out;
+}
+
+interface RoomGroup {
+  key: string;
+  type: string;
+  price: number;
+  capacity: number;
+  amenities: string[];
+  description: string;
+  image: string;
+  rooms: Room[];
+  roomNumbers: string[];
+}
 
 export default function Rooms() {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -68,6 +158,7 @@ export default function Rooms() {
     setCheckOut(addDays(t, 1));
     setDatesReady(true);
   }, []);
+
   const [searched, setSearched] = useState(false);
   const [availableIds, setAvailableIds] = useState<Set<number> | null>(null);
   const [searching, setSearching] = useState(false);
@@ -81,7 +172,7 @@ export default function Rooms() {
       .getAll()
       .then((data: Room[]) => {
         if (!alive) return;
-        setRooms(data);
+        setRooms(Array.isArray(data) ? data : []);
         setError(null);
       })
       .catch((err: any) => {
@@ -94,6 +185,41 @@ export default function Rooms() {
   }, []);
 
   const nights = nightCount(checkIn, checkOut);
+
+  // Group physical rooms by category and price. A boutique with 10 standard
+  // rooms should show one "Standard Room" row, not ten identical cards — the
+  // group is the unit of choice, the room numbers are the inventory.
+  const groups = useMemo<RoomGroup[]>(() => {
+    const map = new Map<string, RoomGroup>();
+    for (const room of rooms) {
+      const price = Number(room.price_per_night) || 0;
+      const key = `${room.room_type}::${price}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.rooms.push(room);
+        existing.roomNumbers.push(room.room_number);
+        existing.amenities = Array.from(new Set([...existing.amenities, ...cleanAmenities(room.amenities)]));
+        if (!existing.image && room.image_url) existing.image = room.image_url;
+        if (!existing.description && room.description && room.description.trim().length > 40) {
+          existing.description = room.description.trim();
+        }
+      } else {
+        map.set(key, {
+          key,
+          type: room.room_type,
+          price,
+          capacity: room.capacity || 2,
+          amenities: cleanAmenities(room.amenities),
+          description:
+            room.description && room.description.trim().length > 40 ? room.description.trim() : "",
+          image: room.image_url || "",
+          rooms: [room],
+          roomNumbers: [room.room_number],
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.price - b.price);
+  }, [rooms]);
 
   const runSearch = async () => {
     if (!checkIn || !checkOut || nights <= 0) {
@@ -114,38 +240,48 @@ export default function Rooms() {
     }
   };
 
-  const visible = searched && availableIds ? rooms.filter((r) => availableIds.has(r.id)) : rooms;
-  const bookingHref = (id: number) =>
-    `/booking?room_id=${id}&check_in=${checkIn}&check_out=${checkOut}`;
+  const availableIn = (group: RoomGroup) =>
+    availableIds ? group.rooms.filter((r) => availableIds.has(r.id)) : group.rooms;
+
+  const visible = useMemo(() => {
+    if (!searched || !availableIds) return groups;
+    return groups.filter((g) => g.rooms.some((r) => availableIds.has(r.id)));
+  }, [groups, searched, availableIds]);
+
+  const bookingHref = (group: RoomGroup) => {
+    const pool = availableIn(group);
+    const room = pool[0] || group.rooms[0];
+    return `/booking?room_id=${room.id}&check_in=${checkIn}&check_out=${checkOut}`;
+  };
 
   return (
     <section id="rooms" className="bg-[#faf8f3] py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-6">
         {/* Header */}
-        <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-600">
-              Rooms &amp; Rates
-            </p>
-            <h2 className="font-display text-3xl font-medium tracking-tight text-forest-950 sm:text-4xl">
-              Find your room
-            </h2>
-            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-forest-700">
-              Every rate includes VAT and service. No booking fees, and you can
-              cancel free of charge up to 24 hours before arrival.
-            </p>
-          </div>
+        <div className="mb-10 max-w-2xl">
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-600">
+            Rooms &amp; Rates
+          </p>
+          <h2 className="font-display text-3xl font-medium tracking-tight text-forest-950 sm:text-4xl">
+            Find your room
+          </h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-forest-700">
+            Every rate includes VAT and service, with no booking fees. Cancel free of charge any
+            time before check-in.
+          </p>
         </div>
 
-        {/* Date range bar */}
+        {/* Date range bar — the only control on this section */}
         <div
           ref={datesRef}
           id="booking-search"
-          className="mb-12 rounded-2xl border border-forest-900/10 bg-white p-3 shadow-[0_6px_24px_rgba(27,36,32,0.06)]"
+          className="mb-4 rounded-[6px] border border-forest-900/10 bg-white p-3 shadow-[0_6px_24px_rgba(27,36,32,0.06)]"
         >
           <div className="flex flex-col gap-2 md:flex-row md:items-end">
-            <label className="flex-1 rounded-xl px-4 py-3 transition-colors hover:bg-forest-900/[0.03]">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-forest-600">Check-in</span>
+            <label className="flex-1 rounded-[4px] px-4 py-3 transition-colors hover:bg-forest-900/[0.03]">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-forest-600">
+                Check-in
+              </span>
               <input
                 type="date"
                 value={checkIn}
@@ -161,8 +297,10 @@ export default function Rooms() {
               />
             </label>
             <div className="hidden h-9 w-px self-center bg-forest-900/10 md:block" aria-hidden="true" />
-            <label className="flex-1 rounded-xl px-4 py-3 transition-colors hover:bg-forest-900/[0.03]">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-forest-600">Check-out</span>
+            <label className="flex-1 rounded-[4px] px-4 py-3 transition-colors hover:bg-forest-900/[0.03]">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-forest-600">
+                Check-out
+              </span>
               <input
                 type="date"
                 value={checkOut}
@@ -179,41 +317,55 @@ export default function Rooms() {
               type="button"
               onClick={runSearch}
               disabled={searching || nights <= 0 || !datesReady}
-              className="btn-gold flex items-center justify-center rounded-xl px-7 py-3.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 md:ml-1"
+              className="btn-gold flex items-center justify-center rounded-[4px] px-7 py-3.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 md:ml-1"
             >
               {searching ? "Checking…" : "Check availability"}
             </button>
           </div>
-          <p className="px-4 pb-1 pt-2 text-[12px] text-forest-600" aria-live="polite">
-            {nights > 0
-              ? searched
-                ? availableIds
-                  ? `${visible.length} ${visible.length === 1 ? "room" : "rooms"} available · ${nights} ${nights === 1 ? "night" : "nights"}`
-                  : `${nights} ${nights === 1 ? "night" : "nights"} · showing all rooms (live availability unavailable)`
-                : `${nights} ${nights === 1 ? "night" : "nights"} selected`
-              : "Select valid dates"}
-            {searched && availableIds && (
-              <button
-                type="button"
-                onClick={() => { setSearched(false); setAvailableIds(null); }}
-                className="ml-3 font-medium text-gold-700 underline-offset-2 hover:underline"
-              >
-                Show all rooms
-              </button>
-            )}
-          </p>
         </div>
+
+        <p className="mb-8 px-1 text-[12px] text-forest-600" aria-live="polite">
+          {nights > 0
+            ? searched
+              ? availableIds
+                ? `${visible.length} ${visible.length === 1 ? "room type" : "room types"} available · ${nights} ${nights === 1 ? "night" : "nights"} · VAT included`
+                : `${nights} ${nights === 1 ? "night" : "nights"} · showing all rooms (live availability unavailable)`
+              : `${nights} ${nights === 1 ? "night" : "nights"} selected · VAT included`
+            : "Select valid dates"}
+          {searched && availableIds && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearched(false);
+                setAvailableIds(null);
+              }}
+              className="ml-3 font-medium text-gold-700 underline-offset-2 hover:underline"
+            >
+              {" "}Show all rooms
+            </button>
+          )}
+        </p>
 
         {/* States */}
         {loading && (
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="divide-y divide-forest-900/10 border-t border-forest-900/10">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="overflow-hidden rounded-2xl border border-forest-900/10 bg-white">
-                <div className="skeleton aspect-[4/3] w-full" />
-                <div className="space-y-3 p-6">
-                  <div className="skeleton h-4 w-1/2 rounded" />
-                  <div className="skeleton h-3 w-3/4 rounded" />
-                  <div className="skeleton h-9 w-full rounded-full" />
+              <div key={i} className="grid gap-6 border-b border-forest-900/10 py-8 sm:grid-cols-12 sm:gap-8">
+                <div className="skeleton h-[220px] w-full rounded-[4px] sm:col-span-5 sm:h-[300px]" />
+                <div className="flex flex-col justify-between gap-6 sm:col-span-7">
+                  <div className="space-y-3">
+                    <div className="skeleton h-3 w-24 rounded" />
+                    <div className="skeleton h-6 w-1/2 rounded" />
+                    <div className="skeleton h-4 w-3/4 rounded" />
+                    <div className="skeleton h-3 w-2/3 rounded" />
+                  </div>
+                  <div className="flex items-end justify-between border-t border-forest-900/[0.07] pt-4">
+                    <div className="space-y-2">
+                      <div className="skeleton h-7 w-28 rounded" />
+                      <div className="skeleton h-3 w-24 rounded" />
+                    </div>
+                    <div className="skeleton h-11 w-28 rounded-[4px]" />
+                  </div>
                 </div>
               </div>
             ))}
@@ -221,12 +373,12 @@ export default function Rooms() {
         )}
 
         {!loading && error && (
-          <div className="rounded-2xl border border-forest-900/10 bg-white p-10 text-center">
+          <div className="rounded-[6px] border border-forest-900/10 bg-white p-10 text-center">
             <p className="font-display text-lg text-forest-950">We couldn’t load rooms</p>
             <p className="mt-2 text-sm text-forest-600">{error}</p>
             <button
               onClick={() => location.reload()}
-              className="btn-gold mt-6 rounded-full px-6 py-2.5 text-sm font-semibold"
+              className="btn-gold mt-6 rounded-[4px] px-6 py-2.5 text-sm font-semibold"
             >
               Try again
             </button>
@@ -234,7 +386,7 @@ export default function Rooms() {
         )}
 
         {!loading && !error && visible.length === 0 && (
-          <div className="rounded-2xl border border-forest-900/10 bg-white p-10 text-center">
+          <div className="rounded-[6px] border border-forest-900/10 bg-white p-10 text-center">
             <p className="font-display text-lg text-forest-950">No rooms for those dates</p>
             <p className="mt-2 text-sm text-forest-600">
               Try different dates, or message us on WhatsApp and we’ll do our best to fit you in.
@@ -242,11 +394,18 @@ export default function Rooms() {
           </div>
         )}
 
-        {/* Room grid */}
+        {/* Room rows */}
         {!loading && !error && visible.length > 0 && (
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {visible.map((room) => (
-              <RoomCard key={room.id} room={room} nights={nights} href={bookingHref(room.id)} />
+          <div className="border-t border-forest-900/10">
+            {visible.map((group) => (
+              <RoomRow
+                key={group.key}
+                group={group}
+                nights={nights}
+                href={bookingHref(group)}
+                availableCount={searched && availableIds ? availableIn(group).length : null}
+                showPosition={visible.filter((g) => g.type === group.type).length === 1}
+              />
             ))}
           </div>
         )}
@@ -255,66 +414,107 @@ export default function Rooms() {
   );
 }
 
-function RoomCard({ room, nights, href }: { room: Room; nights: number; href: string }) {
+function RoomRow({
+  group,
+  nights,
+  href,
+  availableCount,
+  showPosition,
+}: {
+  group: RoomGroup;
+  nights: number;
+  href: string;
+  availableCount: number | null;
+  showPosition: boolean;
+}) {
   const [imgError, setImgError] = useState(false);
-  const price = Number(room.price_per_night) || 0;
+  const price = group.price;
   const total = nights > 0 ? price * nights : price;
-  const amenities = (room.amenities || [])
-    .map((a) => a.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .slice(0, 3);
+  const label = TYPE_LABEL[group.type] || group.type;
+  const position = TYPE_POSITION[group.type] || "";
+  const src = imgError
+    ? fallbackFor(group.type, group.roomNumbers.join(","))
+    : group.image || fallbackFor(group.type, group.roomNumbers.join(","));
+
+  const roomLabel =
+    group.roomNumbers.length === 1
+      ? `Room ${group.roomNumbers[0]}`
+      : `${group.roomNumbers.length} rooms`;
+
+  const facts = [`Sleeps ${group.capacity}`, ...group.amenities].filter(Boolean);
+
+  // Only ever show scarcity when it is true and scoped to the chosen dates.
+  const lowStock =
+    availableCount !== null && availableCount > 0 && availableCount < group.rooms.length
+      ? availableCount
+      : null;
 
   return (
-    <article className="card-lift group flex flex-col overflow-hidden rounded-2xl border border-forest-900/10 bg-white">
-      <a href={href} className="relative block aspect-[4/3] overflow-hidden bg-forest-100">
-        <Image
-          src={imgError || !room.image_url ? FALLBACK_IMAGE : room.image_url}
-          alt={`${TYPE_LABEL[room.room_type] || room.room_type} at Kelvina Hotel`}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          onError={() => setImgError(true)}
-          className="img-zoom object-cover"
-        />
-        <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-forest-800">
-          Room {room.room_number}
-        </span>
+    <article className="group grid gap-6 border-b border-forest-900/10 py-8 first:pt-6 sm:grid-cols-12 sm:gap-8 sm:py-10">
+      <a
+        href={href}
+        className="relative block overflow-hidden rounded-[4px] bg-forest-100 sm:col-span-5"
+        aria-label={`${label}, ${roomLabel}`}
+      >
+        <div className="relative h-[260px] sm:h-[300px]">
+          <Image
+            src={src}
+            alt={`${label} at Kelvina Hotel`}
+            fill
+            sizes="(max-width: 640px) 100vw, 42vw"
+            onError={() => setImgError(true)}
+            className="object-cover transition-transform duration-[600ms] ease-out group-hover:scale-[1.03]"
+          />
+        </div>
       </a>
 
-      <div className="flex flex-1 flex-col p-6">
-        <h3 className="font-display text-xl font-medium text-forest-950">
-          {TYPE_LABEL[room.room_type] || room.room_type}
-        </h3>
-
-        <div className="mt-2 flex items-center gap-4 text-[13px] text-forest-600">
-          <span className="inline-flex items-center gap-1.5">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M2 20v-8a2 2 0 012-2h16a2 2 0 012 2v8M2 16h20M6 10V7a2 2 0 012-2h8a2 2 0 012 2v3" /></svg>
-            Sleeps {room.capacity}
-          </span>
+      <div className="flex flex-col justify-between gap-6 sm:col-span-7">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-600">
+            {roomLabel}
+          </p>
+          <h3 className="mt-1.5 font-display text-2xl font-medium text-forest-950 sm:text-[26px]">
+            {label}
+          </h3>
+          {position && showPosition && (
+            <p className="mt-2 max-w-prose text-[15px] leading-relaxed text-forest-700">{position}</p>
+          )}
+          {group.description && (
+            <p className="mt-2 max-w-prose text-[15px] leading-relaxed text-forest-700">
+              {group.description}
+            </p>
+          )}
+          <p className="mt-3 text-[13px] leading-relaxed text-forest-600">{facts.join(" · ")}</p>
+          {lowStock !== null && (
+            <p className="mt-3 inline-block rounded-[3px] bg-amber-50 px-2 py-1 text-[12px] font-medium text-amber-800">
+              Only {lowStock} left for these dates
+            </p>
+          )}
         </div>
 
-        {amenities.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {amenities.map((a) => (
-              <span key={a} className="rounded-full bg-forest-50 px-3 py-1 text-[12px] font-medium text-forest-700">
-                {a}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-auto flex items-end justify-between gap-4 pt-6">
+        {/* Price + action rail, pinned to the bottom of the row */}
+        <div className="flex items-end justify-between gap-4 border-t border-forest-900/[0.07] pt-4">
           <div>
-            <p className="font-display text-xl font-semibold text-forest-950">{naira(price)}</p>
-            <p className="text-[12px] text-forest-600">per night · VAT included</p>
-            {nights > 0 && (
-              <p className="mt-0.5 text-[12px] text-forest-500">{naira(total)} for {nights} {nights === 1 ? "night" : "nights"}</p>
-            )}
+            <p className="font-display text-[26px] font-semibold tabular-nums leading-none text-forest-950">
+              {naira(price)}
+            </p>
+            <p className="mt-1 text-[12px] text-forest-600">
+              per night
+              {nights > 1 && (
+                <>
+                  {" · "}
+                  <span className="text-forest-800">
+                    {naira(total)} total for {nights} nights
+                  </span>
+                </>
+              )}
+            </p>
           </div>
           <a
             href={href}
-            className="btn-gold inline-flex items-center justify-center rounded-full px-5 py-2.5 text-[13px] font-semibold"
+            className="btn-gold inline-flex shrink-0 items-center justify-center rounded-[4px] px-7 py-3 text-sm font-semibold"
           >
-            Book
+            Reserve
           </a>
         </div>
       </div>

@@ -71,3 +71,9 @@ htmlcov/
 .pytest_cache/
 
 tsconfig.tsbuildinfo
+
+# local dev settings (never commit)
+backend/hotel_management/dev_local_settings.py
+
+# design research artifacts
+/design/

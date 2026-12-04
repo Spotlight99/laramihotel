@@ -334,6 +334,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
             {NavLinks}
             <div className="border-t border-white/10 p-3">
+              <a
+                href="/"
+                target="_blank"
+                rel="noreferrer"
+                className="mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
+              >
+                <ExternalLink className="h-[18px] w-[18px]" />
+                View website
+              </a>
               <button
                 onClick={handleLogout}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 hover:text-red-400"
