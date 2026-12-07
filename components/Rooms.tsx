@@ -456,7 +456,7 @@ function RoomRow({
         className="relative block overflow-hidden rounded-[4px] bg-forest-100 sm:col-span-5"
         aria-label={`${label}, ${roomLabel}`}
       >
-        <div className="relative h-[220px] sm:h-[230px]">
+        <div className="relative h-[220px] sm:h-full sm:min-h-[200px]">
           <Image
             src={src}
             alt={`${label} at Kelvina Hotel`}
