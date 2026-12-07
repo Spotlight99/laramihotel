@@ -351,7 +351,7 @@ export default function Rooms() {
           <div className="divide-y divide-forest-900/10 border-t border-forest-900/10">
             {[0, 1, 2].map((i) => (
               <div key={i} className="grid gap-6 border-b border-forest-900/10 py-8 sm:grid-cols-12 sm:gap-8">
-                <div className="skeleton h-[220px] w-full rounded-[4px] sm:col-span-5 sm:h-[300px]" />
+                <div className="skeleton h-[220px] w-full rounded-[4px] sm:col-span-5 sm:h-[230px]" />
                 <div className="flex flex-col justify-between gap-6 sm:col-span-7">
                   <div className="space-y-3">
                     <div className="skeleton h-3 w-24 rounded" />
@@ -456,7 +456,7 @@ function RoomRow({
         className="relative block overflow-hidden rounded-[4px] bg-forest-100 sm:col-span-5"
         aria-label={`${label}, ${roomLabel}`}
       >
-        <div className="relative h-[260px] sm:h-[300px]">
+        <div className="relative h-[220px] sm:h-[230px]">
           <Image
             src={src}
             alt={`${label} at Kelvina Hotel`}
