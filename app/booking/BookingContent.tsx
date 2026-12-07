@@ -10,12 +10,13 @@ import { useAuth } from '@/lib/authContext';
 import { useHotelInfo } from '@/lib/useHotelInfo';
 import { useReservationSummary } from '@/hooks/useReservationSummary';
 import { checkRoomAvailability, BookingInfo } from '@/lib/availabilityService';
-import BookingReference from '@/components/booking/BookingReference';
+import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
 import ReservationSummary from '@/components/booking/ReservationSummary';
 import PaymentInstructions from '@/components/booking/PaymentInstructions';
 import BookingTimeline from '@/components/booking/BookingTimeline';
 import SuccessActions from '@/components/booking/SuccessActions';
-import { buildWhatsAppUrl, formatDate, localDateKey, parseDateOnly } from '@/lib/bookingUtils';
+import { buildWhatsAppUrl, formatCurrency, formatDate, localDateKey, parseDateOnly } from '@/lib/bookingUtils';
 
 const BOOKING_DATES_STORAGE_KEY = 'kelvina-booking-dates';
 
@@ -369,150 +370,133 @@ export default function BookingPage() {
     }
   };
 
+
+  // Shared editorial field styling
+  const fieldClass = (hasError: boolean) =>
+    `w-full rounded-[4px] border bg-white px-3.5 py-3 text-[15px] text-forest-950 outline-none transition-colors placeholder:text-forest-400 focus:ring-2 focus:ring-gold-500/20 ${
+      hasError ? 'border-red-400 focus:border-red-500' : 'border-forest-900/15 focus:border-gold-500'
+    }`;
+
   // Booking Confirmation Page
   if (bookingResult) {
-    return (
-      <div className="py-28 bg-cream">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="mb-10 text-center">
-            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-gold-500/20">
-              <svg viewBox="0 0 20 20" fill="currentColor" className="h-8 w-8 text-gold-400">
-                <path
-                  fillRule="evenodd"
-                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </div>
-            <h1 className="mb-3 font-display text-4xl font-semibold text-forest-900">Booking Confirmed!</h1>
-            <p className="mb-6 text-lg text-forest-600">
-              Your reservation is safely recorded. Please complete payment to activate your stay and receive our full hospitality support.
-            </p>
-          </div>
+    const paymentPending = (bookingResult.booking.payment_status || 'UNPAID') !== 'PAID';
+    const firstName = (reservationSummary.guestName || 'guest').split(' ')[0];
 
-          <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1.15fr_0.85fr]">
-            <div className="space-y-6">
-              <div className="rounded-2xl border border-forest-100 bg-white p-6 shadow-lg sm:p-8">
-                <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+    return (
+      <>
+        <Navbar />
+        <div className="bg-cream pb-24 pt-28">
+        <div className="mx-auto max-w-6xl px-5 sm:px-6">
+          <header className="mb-10 max-w-2xl">
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-600">
+              Reservation received
+            </p>
+            <h1 className="font-display text-3xl font-medium tracking-tight text-forest-950 sm:text-4xl">
+              Thank you, {firstName}.
+            </h1>
+            <p className="mt-3 text-[15px] leading-relaxed text-forest-700">
+              Your room is held and your details are recorded. Send your payment receipt on WhatsApp and we will confirm your stay.
+            </p>
+          </header>
+
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.3fr_0.7fr] lg:gap-14">
+            <div className="space-y-8">
+              <div className="rounded-[6px] border border-forest-900/10 bg-white p-6 sm:p-7">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Reservation status</p>
-                    <h2 className="mt-1 font-display text-2xl font-semibold text-forest-900">Your stay is on the way</h2>
-                    <p className="mt-2 text-sm text-forest-600">
-                      We have captured your booking details and prepared a premium confirmation experience for your visit.
-                    </p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-forest-500">Booking reference</p>
+                    <p className="mt-1 font-display text-2xl tracking-tight text-forest-950">{reservationSummary.bookingReference}</p>
                   </div>
-                  <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.25em] text-amber-700">
-                    {bookingResult.booking.payment_status || 'PENDING'}
+                  <span
+                    className={`self-start rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${
+                      paymentPending ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {paymentPending ? 'Payment pending' : 'Paid'}
                   </span>
                 </div>
-
-                <div className="mt-6">
-                  <BookingReference reference={reservationSummary.bookingReference} />
-                </div>
+                <p className="mt-4 text-sm text-forest-600">
+                  Keep this reference — you will need it to look up or cancel your reservation.
+                </p>
               </div>
 
-              <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-                <ReservationSummary
-                  roomImage={room?.image_url || room?.image}
-                  roomName={reservationSummary.roomName}
-                  roomNumber={reservationSummary.roomNumber}
-                  roomType={room?.room_type || reservationSummary.roomName}
-                  guestCount={reservationSummary.guestCount}
-                  checkIn={bookingDates.checkIn}
-                  checkOut={bookingDates.checkOut}
-                  nights={reservationSummary.nights}
-                  roomRate={reservationSummary.roomRate}
-                />
-                <PaymentInstructions
-                  amountDue={reservationSummary.total}
-                  bookingReference={reservationSummary.bookingReference}
-                />
-              </div>
+              <ReservationSummary
+                roomImage={room?.image_url || room?.image}
+                roomName={reservationSummary.roomName}
+                roomNumber={reservationSummary.roomNumber}
+                roomType={room?.room_type || reservationSummary.roomName}
+                guestCount={reservationSummary.guestCount}
+                checkIn={bookingDates.checkIn}
+                checkOut={bookingDates.checkOut}
+                nights={reservationSummary.nights}
+                roomRate={reservationSummary.roomRate}
+              />
 
               <BookingTimeline />
             </div>
 
-            <div className="space-y-6">
-              <div className="sticky top-32 rounded-2xl border border-forest-100 bg-white p-6 shadow-lg">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Next steps</p>
-                    <h3 className="mt-1 font-display text-xl font-semibold text-forest-900">Complete your payment</h3>
-                  </div>
-                  <div className="rounded-full bg-forest-50 px-3 py-1 text-sm font-semibold text-forest-700">
-                    ₦{reservationSummary.total.toLocaleString()}
-                  </div>
-                </div>
+            <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+              <div className="rounded-[6px] border border-forest-900/10 bg-white p-6">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-forest-500">Amount due</p>
+                <p className="mt-1 text-[28px] font-bold tracking-tight text-forest-950 tabular-nums">
+                  {formatCurrency(reservationSummary.total)}
+                </p>
+                <p className="mt-1 text-[12px] text-forest-600">VAT and service included · no booking fees</p>
 
-                <div className="mt-6">
-                  <SuccessActions
-                    onVerifyPayment={handleVerifyPayment}
-                    onDownloadReservation={handleDownloadReceipt}
-                    onPrintReservation={handlePrintReservation}
-                    isDownloading={isDownloadingReceipt}
-                  />
-                  {receiptError && (
-                    <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600">
-                      {receiptError}
-                    </p>
-                  )}
-                </div>
+                <div className="my-6 h-px bg-forest-900/10" />
 
-                <div className="mt-6 rounded-xl border border-forest-100 bg-forest-50 p-4">
-                  <p className="text-sm leading-6 text-forest-600">
-                    <span className="font-semibold text-forest-800">Cancellation policy:</span> Free cancellation up to 24 hours before check-in.
+                <SuccessActions
+                  onVerifyPayment={handleVerifyPayment}
+                  onDownloadReservation={handleDownloadReceipt}
+                  onPrintReservation={handlePrintReservation}
+                  isDownloading={isDownloadingReceipt}
+                />
+                {receiptError && (
+                  <p className="mt-3 rounded-[4px] border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600">
+                    {receiptError}
                   </p>
-                </div>
+                )}
 
-                <div className="mt-6 rounded-xl border border-forest-100 bg-white p-4">
-                  <p className="text-sm font-semibold text-forest-800">Need support?</p>
-                  <p className="mt-2 text-sm leading-6 text-forest-600">
-                    Share your booking reference and we will help verify payment and confirm your stay promptly.
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-forest-100 bg-forest-50 p-6 text-center shadow-sm">
-                <p className="text-sm font-semibold uppercase tracking-[0.25em] text-forest-500">Your reservation summary</p>
-                <p className="mt-3 text-sm leading-6 text-forest-700">
-                  {reservationSummary.guestName} • {reservationSummary.roomName} • {reservationSummary.checkIn} to {reservationSummary.checkOut}
+                <p className="mt-6 text-[13px] leading-6 text-forest-600">
+                  Free cancellation any time before check-in.
                 </p>
               </div>
-            </div>
+
+              <PaymentInstructions
+                amountDue={reservationSummary.total}
+                bookingReference={reservationSummary.bookingReference}
+              />
+            </aside>
           </div>
         </div>
-      </div>
+        </div>
+        <Footer />
+      </>
     );
   }
 
   // Booking Form Page
   return (
-    <div className="py-28 bg-cream">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-8 rounded-2xl border border-forest-100 bg-white p-4 shadow-sm sm:p-6">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Reservation flow</p>
-              <h1 className="font-display text-forest-900 text-3xl font-semibold">Complete Your Booking</h1>
-              <p className="mt-2 text-sm text-forest-600">Enter your details to reserve. It takes about a minute.</p>
-            </div>
-            <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-forest-600" aria-label="Booking progress">
-              {[{ label: 'Room & dates', active: true }, { label: 'Guest details', active: true }, { label: 'Confirmation', active: false }].map((step, index) => (
-                <span
-                  key={step.label}
-                  className={`rounded-full px-3 py-2 ${step.active ? 'bg-gold-100 text-forest-900' : 'bg-forest-50 text-forest-500'}`}
-                >
-                  {index + 1}. {step.label}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
+    <>
+      <Navbar />
+      <div className="bg-cream pb-24 pt-28">
+      <div className="mx-auto max-w-6xl px-5 sm:px-6">
+        <header className="mb-10 max-w-2xl">
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-600">
+            Reservation · Step 2 of 2
+          </p>
+          <h1 className="font-display text-3xl font-medium tracking-tight text-forest-950 sm:text-4xl">
+            Complete your booking
+          </h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-forest-700">
+            Two minutes, no account needed. You will get a reference to look up or cancel your stay.
+          </p>
+        </header>
 
         {alertMessage && (
           <div
             ref={alertRef}
-            className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm transition-all duration-300"
+            className="mb-8 rounded-[6px] border border-amber-200 bg-amber-50 p-4"
             role="alert"
             aria-live="polite"
           >
@@ -521,7 +505,7 @@ export default function BookingPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
               </svg>
               <div>
-                <p className="font-semibold text-amber-900">Unable to Complete Booking</p>
+                <p className="font-semibold text-amber-900">We could not complete this booking</p>
                 <p className="mt-1 text-sm text-amber-800">{alertMessage}</p>
               </div>
             </div>
@@ -529,329 +513,291 @@ export default function BookingPage() {
         )}
 
         {roomLoading ? (
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.3fr_0.7fr]">
-            <div className="animate-pulse rounded-2xl border border-forest-100 bg-white p-8 shadow-lg">
-              <div className="mb-6 h-4 w-32 rounded bg-forest-100" />
-              <div className="mb-4 h-8 w-3/4 rounded bg-forest-100" />
-              <div className="mb-6 h-24 rounded-xl bg-forest-50" />
-              <div className="space-y-3">
-                <div className="h-12 rounded-lg bg-forest-100" />
-                <div className="h-12 rounded-lg bg-forest-100" />
-                <div className="h-12 rounded-lg bg-forest-100" />
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.35fr_0.65fr] lg:gap-14">
+            <div className="space-y-6">
+              <div className="skeleton h-[104px] w-full rounded-[6px]" />
+              <div className="space-y-4">
+                <div className="skeleton h-6 w-40 rounded" />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="skeleton h-[74px] rounded-[4px]" />
+                  <div className="skeleton h-[74px] rounded-[4px]" />
+                </div>
+                <div className="skeleton h-[74px] rounded-[4px]" />
+                <div className="skeleton h-[74px] rounded-[4px]" />
+                <div className="skeleton h-[74px] rounded-[4px]" />
               </div>
             </div>
-            <div className="animate-pulse rounded-2xl border border-forest-100 bg-white p-6 shadow-lg">
-              <div className="mb-4 h-4 w-24 rounded bg-forest-100" />
-              <div className="mb-6 h-24 rounded-xl bg-forest-50" />
-              <div className="space-y-3">
-                <div className="h-4 w-3/4 rounded bg-forest-100" />
-                <div className="h-4 w-1/2 rounded bg-forest-100" />
-              </div>
-            </div>
+            <div className="skeleton h-[420px] rounded-[6px]" />
           </div>
         ) : room ? (
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.3fr_0.7fr]">
-            <form onSubmit={handleSubmit} className="rounded-2xl border border-forest-100 bg-white p-6 shadow-lg sm:p-8">
-              <div className="mb-8 rounded-2xl border border-gold-200 bg-gold-50 p-6">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Selected room</p>
-                    <h2 className="font-display text-forest-900 text-xl font-semibold">{room.room_type} • Room {room.room_number}</h2>
-                    <p className="mt-2 text-sm text-forest-600">Rate includes VAT. Free cancellation up to 24 hours before check-in.</p>
-                  </div>
-                  <div className="rounded-xl border border-gold-200 bg-white/80 px-4 py-3 text-sm text-forest-700">
-                    <p className="font-semibold text-forest-900">₦{room.price_per_night.toLocaleString()} / night</p>
-                    <p className="text-xs uppercase tracking-[0.2em] text-forest-500">VAT included</p>
-                  </div>
+          <form onSubmit={handleSubmit}>
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.35fr_0.65fr] lg:gap-14">
+            <div className="space-y-8">
+              {/* Selected room recap */}
+              <div className="flex flex-col gap-4 rounded-[6px] border border-forest-900/10 bg-white p-4 sm:flex-row sm:items-center">
+                <div className="relative h-[88px] w-full shrink-0 overflow-hidden rounded-[4px] bg-forest-100 sm:w-[120px]">
+                  <Image
+                    src={room.image_url || 'https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?w=900&q=80&auto=format&fit=crop'}
+                    alt={room.room_type}
+                    fill
+                    className="object-cover"
+                  />
                 </div>
-
-                <div className="mt-5 rounded-xl border border-forest-200 bg-white/70 p-4 text-sm text-forest-700 transition-all duration-300">
-                  {availabilityState.loading ? (
-                    <div className="flex items-center gap-2 text-forest-600" role="status">
-                      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-gold-500" />
-                      <span>Checking live availability for your chosen dates...</span>
-                    </div>
-                  ) : availabilityState.checked && availabilityState.available === true ? (
-                    <p className="text-emerald-700">This room is available for your selected dates.</p>
-                  ) : availabilityState.checked && availabilityState.available === false ? (
-                    <p className="text-rose-700">This room is no longer available for the selected dates.</p>
-                  ) : null}
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-forest-500">Selected room</p>
+                  <p className="mt-0.5 font-display text-lg tracking-tight text-forest-950">{room.room_type}</p>
+                  <p className="text-[13px] text-forest-600">Room {room.room_number} · {formatCurrency(room.price_per_night)} per night · VAT included</p>
                 </div>
+                {availabilityState.loading ? (
+                  <p className="flex items-center gap-2 text-[13px] text-forest-600" role="status">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-gold-500" />
+                    Checking availability…
+                  </p>
+                ) : availabilityState.checked && availabilityState.available === true ? (
+                  <p className="text-[13px] font-medium text-emerald-700">Available for your dates</p>
+                ) : availabilityState.checked && availabilityState.available === false ? (
+                  <p className="text-[13px] font-medium text-rose-700">Not available for these dates</p>
+                ) : null}
               </div>
 
-              <div className="space-y-6 mb-6">
-                <h3 className="font-display text-forest-900 text-lg font-semibold">Guest Information</h3>
+              {/* Guest details */}
+              <section>
+                <h2 className="font-display text-xl tracking-tight text-forest-950">Guest details</h2>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="mt-5 space-y-5">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="check-in">Check-in</label>
+                      <input
+                        id="check-in"
+                        type="date"
+                        min={today}
+                        value={bookingDates.checkIn}
+                        onChange={(e) => {
+                          const nextCheckIn = e.target.value;
+                          const nextCheckOut = bookingDates.checkOut && new Date(bookingDates.checkOut) <= new Date(nextCheckIn)
+                            ? ''
+                            : bookingDates.checkOut;
+                          setBookingDates({ checkIn: nextCheckIn, checkOut: nextCheckOut });
+                          setValidationErrors((prev) => ({ ...prev, checkIn: '' }));
+                          setBackendErrors({ fieldErrors: {}, nonFieldErrors: [] });
+                          setError(null);
+                          setAvailabilityState({ loading: false, checked: false, available: null });
+                        }}
+                        className={fieldClass(Boolean(validationErrors.checkIn || backendErrors.fieldErrors.check_in?.length))}
+                        aria-describedby="date-help"
+                      />
+                      {validationErrors.checkIn && <p className="mt-1.5 text-[13px] text-red-600">{validationErrors.checkIn}</p>}
+                      {backendErrors.fieldErrors.check_in?.map((msg, idx) => (
+                        <p key={idx} className="mt-1.5 text-[13px] text-red-600">{msg}</p>
+                      ))}
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="check-out">Check-out</label>
+                      <input
+                        id="check-out"
+                        type="date"
+                        min={minCheckoutDate}
+                        value={bookingDates.checkOut}
+                        onChange={(e) => {
+                          setBookingDates((prev) => ({ ...prev, checkOut: e.target.value }));
+                          setValidationErrors((prev) => ({ ...prev, checkOut: '' }));
+                          setBackendErrors({ fieldErrors: {}, nonFieldErrors: [] });
+                          setError(null);
+                          setAvailabilityState({ loading: false, checked: false, available: null });
+                        }}
+                        className={fieldClass(Boolean(validationErrors.checkOut || backendErrors.fieldErrors.check_out?.length))}
+                        aria-describedby="date-help"
+                      />
+                      {validationErrors.checkOut && <p className="mt-1.5 text-[13px] text-red-600">{validationErrors.checkOut}</p>}
+                      {backendErrors.fieldErrors.check_out?.map((msg, idx) => (
+                        <p key={idx} className="mt-1.5 text-[13px] text-red-600">{msg}</p>
+                      ))}
+                    </div>
+                  </div>
+
+                  <p id="date-help" className="text-[12px] text-forest-600">
+                    {computedNights > 0
+                      ? `${computedNights} ${computedNights === 1 ? 'night' : 'nights'} · ${formatDate(bookingDates.checkIn)} to ${formatDate(bookingDates.checkOut)}`
+                      : 'Choose your arrival and departure dates.'}
+                  </p>
+
                   <div>
-                    <label className="block text-forest-700 text-sm font-semibold mb-2" htmlFor="check-in">Check-in Date *</label>
+                    <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="guest-name">Full name</label>
                     <input
-                      id="check-in"
-                      type="date"
-                      min={today}
-                      value={bookingDates.checkIn}
+                      id="guest-name"
+                      type="text"
+                      value={formData.guest_name}
                       onChange={(e) => {
-                        const nextCheckIn = e.target.value;
-                        const nextCheckOut = bookingDates.checkOut && new Date(bookingDates.checkOut) <= new Date(nextCheckIn)
-                          ? ''
-                          : bookingDates.checkOut;
-                        setBookingDates({ checkIn: nextCheckIn, checkOut: nextCheckOut });
-                        setValidationErrors((prev) => ({ ...prev, checkIn: '' }));
-                        setBackendErrors({ fieldErrors: {}, nonFieldErrors: [] });
-                        setError(null);
-                        setAvailabilityState({ loading: false, checked: false, available: null });
+                        setFormData({ ...formData, guest_name: e.target.value });
+                        setValidationErrors((prev) => ({ ...prev, guest_name: '' }));
+                        setBackendErrors((prev) => ({ ...prev, fieldErrors: { ...prev.fieldErrors, guest_name: [] } }));
                       }}
-                      className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500 ${
-                        validationErrors.checkIn || backendErrors.fieldErrors.check_in?.length
-                          ? 'border-red-400'
-                          : 'border-forest-200'
-                      }`}
-                      placeholder="YYYY-MM-DD"
-                      aria-describedby="date-help"
+                      className={fieldClass(Boolean(validationErrors.guest_name || backendErrors.fieldErrors.guest_name?.length))}
+                      placeholder="As it appears on your ID"
+                      autoComplete="name"
                     />
-                    {validationErrors.checkIn && <p className="mt-2 text-sm text-red-600">{validationErrors.checkIn}</p>}
-                    {backendErrors.fieldErrors.check_in?.map((msg, idx) => (
-                      <p key={idx} className="mt-2 text-sm text-red-600">{msg}</p>
+                    {validationErrors.guest_name && <p className="mt-1.5 text-[13px] text-red-600">{validationErrors.guest_name}</p>}
+                    {backendErrors.fieldErrors.guest_name?.map((msg, idx) => (
+                      <p key={idx} className="mt-1.5 text-[13px] text-red-600">{msg}</p>
                     ))}
                   </div>
 
-                  <div>
-                    <label className="block text-forest-700 text-sm font-semibold mb-2" htmlFor="check-out">Check-out Date *</label>
-                    <input
-                      id="check-out"
-                      type="date"
-                      min={minCheckoutDate}
-                      value={bookingDates.checkOut}
-                      onChange={(e) => {
-                        setBookingDates((prev) => ({ ...prev, checkOut: e.target.value }));
-                        setValidationErrors((prev) => ({ ...prev, checkOut: '' }));
-                        setBackendErrors({ fieldErrors: {}, nonFieldErrors: [] });
-                        setError(null);
-                        setAvailabilityState({ loading: false, checked: false, available: null });
-                      }}
-                      className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500 ${
-                        validationErrors.checkOut || backendErrors.fieldErrors.check_out?.length
-                          ? 'border-red-400'
-                          : 'border-forest-200'
-                      }`}
-                      placeholder="YYYY-MM-DD"
-                      aria-describedby="date-help"
-                    />
-                    {validationErrors.checkOut && <p className="mt-2 text-sm text-red-600">{validationErrors.checkOut}</p>}
-                    {backendErrors.fieldErrors.check_out?.map((msg, idx) => (
-                      <p key={idx} className="mt-2 text-sm text-red-600">{msg}</p>
-                    ))}
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="guest-email">Email</label>
+                      <input
+                        id="guest-email"
+                        type="email"
+                        value={formData.guest_email}
+                        onChange={(e) => {
+                          setFormData({ ...formData, guest_email: e.target.value });
+                          setValidationErrors((prev) => ({ ...prev, guest_email: '' }));
+                          setBackendErrors((prev) => ({ ...prev, fieldErrors: { ...prev.fieldErrors, guest_email: [] } }));
+                        }}
+                        className={fieldClass(Boolean(validationErrors.guest_email || backendErrors.fieldErrors.guest_email?.length))}
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                      />
+                      {validationErrors.guest_email && <p className="mt-1.5 text-[13px] text-red-600">{validationErrors.guest_email}</p>}
+                      {backendErrors.fieldErrors.guest_email?.map((msg, idx) => (
+                        <p key={idx} className="mt-1.5 text-[13px] text-red-600">{msg}</p>
+                      ))}
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="guest-phone">Phone</label>
+                      <input
+                        id="guest-phone"
+                        type="tel"
+                        value={formData.guest_phone}
+                        onChange={(e) => {
+                          setFormData({ ...formData, guest_phone: e.target.value });
+                          setValidationErrors((prev) => ({ ...prev, guest_phone: '' }));
+                          setBackendErrors((prev) => ({ ...prev, fieldErrors: { ...prev.fieldErrors, guest_phone: [] } }));
+                        }}
+                        className={fieldClass(Boolean(validationErrors.guest_phone || backendErrors.fieldErrors.guest_phone?.length))}
+                        placeholder="+234 800 000 0000"
+                        autoComplete="tel"
+                      />
+                      {validationErrors.guest_phone && <p className="mt-1.5 text-[13px] text-red-600">{validationErrors.guest_phone}</p>}
+                      {backendErrors.fieldErrors.guest_phone?.map((msg, idx) => (
+                        <p key={idx} className="mt-1.5 text-[13px] text-red-600">{msg}</p>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="guest-count">Guests</label>
+                      <select
+                        id="guest-count"
+                        value={formData.number_of_guests}
+                        onChange={(e) => {
+                          setFormData({ ...formData, number_of_guests: parseInt(e.target.value, 10) });
+                          setBackendErrors({ fieldErrors: {}, nonFieldErrors: [] });
+                          setError(null);
+                          setAvailabilityState({ loading: false, checked: false, available: null });
+                        }}
+                        className="w-full rounded-[4px] border border-forest-900/15 bg-white px-3.5 py-3 text-[15px] text-forest-950 outline-none transition-colors focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20"
+                      >
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>{n} {n === 1 ? 'guest' : 'guests'}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="special-requests">Special requests <span className="font-normal text-forest-500">(optional)</span></label>
+                      <input
+                        id="special-requests"
+                        type="text"
+                        value={formData.special_requests}
+                        onChange={(e) => setFormData({ ...formData, special_requests: e.target.value })}
+                        placeholder="Late check-in, extra bed, quiet room…"
+                        className="w-full rounded-[4px] border border-forest-900/15 bg-white px-3.5 py-3 text-[15px] text-forest-950 outline-none transition-colors placeholder:text-forest-400 focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20"
+                      />
+                    </div>
                   </div>
                 </div>
+              </section>
 
-                <p id="date-help" className="text-sm text-forest-500">Choose dates that keep your stay comfortable and your check-out after your arrival.</p>
+              <p className="text-[13px] leading-6 text-forest-600">
+                Free cancellation any time before check-in. No booking fees.
+              </p>
+            </div>
 
-                <div>
-                  <label className="block text-forest-700 text-sm font-semibold mb-2" htmlFor="guest-name">Full Name *</label>
-                  <input
-                    id="guest-name"
-                    type="text"
-                    value={formData.guest_name}
-                    onChange={(e) => {
-                      setFormData({ ...formData, guest_name: e.target.value });
-                      setValidationErrors((prev) => ({ ...prev, guest_name: '' }));
-                      setBackendErrors((prev) => ({
-                        ...prev,
-                        fieldErrors: { ...prev.fieldErrors, guest_name: [] },
-                      }));
-                    }}
-                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500 ${
-                      validationErrors.guest_name || backendErrors.fieldErrors.guest_name?.length
-                        ? 'border-red-400'
-                        : 'border-forest-200'
-                    }`}
-                    placeholder="John Doe"
+            <aside className="lg:sticky lg:top-24 lg:self-start">
+              <div className="overflow-hidden rounded-[6px] border border-forest-900/10 bg-white">
+                <div className="relative h-[180px] w-full bg-forest-100">
+                  <Image
+                    src={room.image_url || 'https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?w=900&q=80&auto=format&fit=crop'}
+                    alt={room.room_type}
+                    fill
+                    className="object-cover"
                   />
-                  {validationErrors.guest_name && <p className="mt-2 text-sm text-red-600">{validationErrors.guest_name}</p>}
-                  {backendErrors.fieldErrors.guest_name?.map((msg, idx) => (
-                    <p key={idx} className="mt-2 text-sm text-red-600">{msg}</p>
-                  ))}
                 </div>
+                <div className="p-6">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-forest-500">Your stay</p>
+                  <p className="mt-1 font-display text-xl tracking-tight text-forest-950">{room.room_type}</p>
+                  <p className="text-[13px] text-forest-600">Room {room.room_number}</p>
 
-                <div>
-                  <label className="block text-forest-700 text-sm font-semibold mb-2" htmlFor="guest-email">Email *</label>
-                  <input
-                    id="guest-email"
-                    type="email"
-                    value={formData.guest_email}
-                    onChange={(e) => {
-                      setFormData({ ...formData, guest_email: e.target.value });
-                      setValidationErrors((prev) => ({ ...prev, guest_email: '' }));
-                      setBackendErrors((prev) => ({
-                        ...prev,
-                        fieldErrors: { ...prev.fieldErrors, guest_email: [] },
-                      }));
-                    }}
-                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500 ${
-                      validationErrors.guest_email || backendErrors.fieldErrors.guest_email?.length
-                        ? 'border-red-400'
-                        : 'border-forest-200'
-                    }`}
-                    placeholder="john@example.com"
-                  />
-                  {validationErrors.guest_email && <p className="mt-2 text-sm text-red-600">{validationErrors.guest_email}</p>}
-                  {backendErrors.fieldErrors.guest_email?.map((msg, idx) => (
-                    <p key={idx} className="mt-2 text-sm text-red-600">{msg}</p>
-                  ))}
-                </div>
+                  <dl className="mt-5 space-y-0 text-[14px]">
+                    <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
+                      <dt className="text-forest-600">Check-in</dt>
+                      <dd className="font-medium text-forest-950">{bookingDates.checkIn ? formatDate(bookingDates.checkIn) : 'Select date'}</dd>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
+                      <dt className="text-forest-600">Check-out</dt>
+                      <dd className="font-medium text-forest-950">{bookingDates.checkOut ? formatDate(bookingDates.checkOut) : 'Select date'}</dd>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
+                      <dt className="text-forest-600">Nights</dt>
+                      <dd className="font-medium text-forest-950">{computedNights || 0}</dd>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
+                      <dt className="text-forest-600">Guests</dt>
+                      <dd className="font-medium text-forest-950">{formData.number_of_guests}</dd>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
+                      <dt className="text-forest-600">Rate per night</dt>
+                      <dd className="font-medium text-forest-950">{formatCurrency(room.price_per_night)}</dd>
+                    </div>
+                  </dl>
 
-                <div>
-                  <label className="block text-forest-700 text-sm font-semibold mb-2" htmlFor="guest-phone">Phone Number *</label>
-                  <input
-                    id="guest-phone"
-                    type="tel"
-                    value={formData.guest_phone}
-                    onChange={(e) => {
-                      setFormData({ ...formData, guest_phone: e.target.value });
-                      setValidationErrors((prev) => ({ ...prev, guest_phone: '' }));
-                      setBackendErrors((prev) => ({
-                        ...prev,
-                        fieldErrors: { ...prev.fieldErrors, guest_phone: [] },
-                      }));
-                    }}
-                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500 ${
-                      validationErrors.guest_phone || backendErrors.fieldErrors.guest_phone?.length
-                        ? 'border-red-400'
-                        : 'border-forest-200'
-                    }`}
-                    placeholder="+234XXXXXXXXXX"
-                  />
-                  {validationErrors.guest_phone && <p className="mt-2 text-sm text-red-600">{validationErrors.guest_phone}</p>}
-                  {backendErrors.fieldErrors.guest_phone?.map((msg, idx) => (
-                    <p key={idx} className="mt-2 text-sm text-red-600">{msg}</p>
-                  ))}
-                </div>
+                  <div className="mt-4 flex items-end justify-between border-t border-forest-900/20 pt-4">
+                    <div>
+                      <p className="text-[13px] font-semibold text-forest-700">Total</p>
+                      <p className="text-[12px] text-forest-600">VAT included</p>
+                    </div>
+                    <p className="text-[22px] font-bold tracking-tight text-forest-950 tabular-nums">{formatCurrency(estimatedTotal)}</p>
+                  </div>
 
-                <div>
-                  <label className="block text-forest-700 text-sm font-semibold mb-2" htmlFor="guest-count">Number of Guests *</label>
-                  <select
-                    id="guest-count"
-                    value={formData.number_of_guests}
-                    onChange={(e) => {
-                      setFormData({ ...formData, number_of_guests: parseInt(e.target.value, 10) });
-                      setBackendErrors({ fieldErrors: {}, nonFieldErrors: [] });
-                      setError(null);
-                      setAvailabilityState({ loading: false, checked: false, available: null });
-                    }}
-                    className="w-full px-4 py-3 border border-forest-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500"
+                  <button
+                    type="submit"
+                    disabled={loading || availabilityState.loading || (availabilityState.checked && availabilityState.available === false)}
+                    className="btn-gold mt-5 w-full rounded-[4px] px-6 py-3.5 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {n} {n === 1 ? 'Guest' : 'Guests'}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-forest-700 text-sm font-semibold mb-2" htmlFor="special-requests">Special Requests</label>
-                  <textarea
-                    id="special-requests"
-                    value={formData.special_requests}
-                    onChange={(e) => setFormData({ ...formData, special_requests: e.target.value })}
-                    placeholder="E.g., Late check-in, extra bed, high floor, etc."
-                    rows={4}
-                    className="w-full px-4 py-3 border border-forest-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500"
-                  />
-                </div>
-              </div>
-
-              <div className="mb-6 rounded-xl border border-forest-100 bg-forest-50 p-4">
-                <p className="text-sm text-forest-600">
-                  <strong className="text-forest-900">Cancellation policy:</strong> Free cancellation up to 24 hours before check-in.
-                </p>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading || availabilityState.loading || (availabilityState.checked && availabilityState.available === false)}
-                className="w-full rounded-xl bg-gold-500 px-4 py-3 font-semibold text-forest-900 transition-all duration-300 hover:bg-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {buttonLabel}
-              </button>
-            </form>
-
-            <aside className="xl:sticky xl:top-24 xl:self-start">
-              <div className="rounded-2xl border border-forest-100 bg-white p-6 shadow-lg">
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Stay summary</p>
-                    <h3 className="font-display text-forest-900 text-xl font-semibold">Your reservation</h3>
-                  </div>
-                  <div className="rounded-full bg-forest-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-forest-600">
-                    Live update
-                  </div>
-                </div>
-
-                <div className="mb-5 overflow-hidden rounded-xl border border-forest-100">
-                  {roomLoading ? (
-                    <div className="animate-pulse space-y-3 p-4">
-                      <div className="h-20 rounded-lg bg-forest-100" />
-                      <div className="h-4 w-2/3 rounded bg-forest-100" />
-                      <div className="h-4 w-1/2 rounded bg-forest-100" />
-                    </div>
-                  ) : (
-                    <>
-                      <div className="relative h-32">
-                        <Image
-                          src={room.image_url || 'https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?w=900&q=80&auto=format&fit=crop'}
-                          alt={room.room_type}
-                          fill
-                          className="object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-forest-950/50 to-transparent" />
-                      </div>
-                      <div className="p-4">
-                        <p className="font-display text-lg font-semibold text-forest-900">{room.room_type}</p>
-                        <p className="text-sm text-forest-600">Room {room.room_number}</p>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <dl className="space-y-3 text-sm text-forest-700">
-                  <div className="flex items-center justify-between">
-                    <dt className="text-forest-500">Check-in</dt>
-                    <dd className="font-semibold text-forest-900">{bookingDates.checkIn || 'Select date'}</dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-forest-500">Check-out</dt>
-                    <dd className="font-semibold text-forest-900">{bookingDates.checkOut || 'Select date'}</dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-forest-500">Nights</dt>
-                    <dd className="font-semibold text-forest-900">{computedNights || 0}</dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-forest-500">Guests</dt>
-                    <dd className="font-semibold text-forest-900">{formData.number_of_guests}</dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-forest-500">Rate / night</dt>
-                    <dd className="font-semibold text-forest-900">₦{room?.price_per_night?.toLocaleString() || 0}</dd>
-                  </div>
-                </dl>
-
-                <div className="mt-5 border-t border-forest-100 pt-4">
-                  <div className="flex items-center justify-between text-base">
-                    <span className="font-semibold text-forest-700">Estimated total</span>
-                    <span className="font-display text-xl font-semibold text-forest-900">₦{estimatedTotal.toLocaleString()}</span>
-                  </div>
+                    {buttonLabel}
+                  </button>
                 </div>
               </div>
             </aside>
           </div>
+          </form>
         ) : (
-          <div className="rounded-2xl border border-forest-100 bg-white p-8 text-center shadow-lg">
-            <p className="text-forest-600">We could not load the selected room. Please return to search and try again.</p>
+          <div className="rounded-[6px] border border-forest-900/10 bg-white p-10 text-center">
+            <p className="font-display text-lg text-forest-950">We could not load that room</p>
+            <p className="mt-2 text-sm text-forest-600">Please return to the rooms list and choose again.</p>
+            <a href="/#rooms" className="btn-gold mt-6 inline-block rounded-[4px] px-6 py-2.5 text-sm font-semibold">
+              Back to rooms
+            </a>
           </div>
         )}
       </div>
-    </div>
+      </div>
+      <Footer />
+    </>
   );
 }

@@ -2,29 +2,28 @@
 
 const steps = [
   { title: 'Reservation received', detail: 'Your booking request was safely recorded.' },
-  { title: 'Payment verification', detail: 'Send your payment receipt via WhatsApp for confirmation.' },
-  { title: 'Reservation confirmed', detail: 'We will activate your stay once payment is verified.' },
+  { title: 'Payment verification', detail: 'Send your payment receipt on WhatsApp for confirmation.' },
+  { title: 'Reservation confirmed', detail: 'We activate your stay once payment is verified.' },
 ];
 
 export default function BookingTimeline() {
   return (
-    <div className="rounded-2xl border border-forest-100 bg-white p-5 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Booking timeline</p>
-      <h3 className="mt-1 font-display text-xl font-semibold text-forest-900">What happens next</h3>
+    <section className="rounded-[6px] border border-forest-900/10 bg-white p-6">
+      <h2 className="font-display text-xl tracking-tight text-forest-950">What happens next</h2>
 
-      <div className="mt-5 space-y-4">
+      <ol className="mt-5 space-y-4">
         {steps.map((step, index) => (
-          <div key={step.title} className="flex gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-100 text-sm font-semibold text-gold-700">
+          <li key={step.title} className="flex gap-4">
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-forest-900/15 text-[12px] font-semibold text-forest-700">
               {index + 1}
+            </span>
+            <div className="min-w-0">
+              <p className="text-[14px] font-semibold text-forest-950">{step.title}</p>
+              <p className="mt-0.5 text-[13px] leading-6 text-forest-600">{step.detail}</p>
             </div>
-            <div>
-              <p className="font-semibold text-forest-900">{step.title}</p>
-              <p className="mt-1 text-sm text-forest-600">{step.detail}</p>
-            </div>
-          </div>
+          </li>
         ))}
-      </div>
-    </div>
+      </ol>
+    </section>
   );
 }

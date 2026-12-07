@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { formatCurrency } from '@/lib/bookingUtils';
+import { formatCurrency, formatDate } from '@/lib/bookingUtils';
 
 interface ReservationSummaryProps {
   roomImage?: string;
@@ -27,51 +27,49 @@ export default function ReservationSummary({
   roomRate,
 }: ReservationSummaryProps) {
   return (
-    <div className="rounded-2xl border border-forest-100 bg-white p-6 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-600">Reservation summary</p>
-          <h3 className="mt-1 font-display text-xl font-semibold text-forest-900">Your stay at Kelvina</h3>
-        </div>
-        <span className="rounded-full bg-forest-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-forest-600">
-          {nights} night{nights === 1 ? '' : 's'}
-        </span>
+    <section className="rounded-[6px] border border-forest-900/10 bg-white">
+      <div className="flex items-baseline justify-between px-6 pt-6">
+        <h2 className="font-display text-xl tracking-tight text-forest-950">Your stay</h2>
+        <p className="text-[13px] text-forest-600">
+          {nights} {nights === 1 ? 'night' : 'nights'}
+        </p>
       </div>
 
-      <div className="mt-5 overflow-hidden rounded-2xl border border-forest-100">
-        <div className="relative h-40">
+      <div className="mt-5 flex flex-col gap-5 border-t border-forest-900/10 p-6 sm:flex-row">
+        <div className="relative h-[120px] w-full shrink-0 overflow-hidden rounded-[4px] bg-forest-100 sm:w-[160px]">
           <Image
             src={roomImage || 'https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?w=900&q=80&auto=format&fit=crop'}
             alt={roomName}
             fill
             className="object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-forest-950/50 to-transparent" />
         </div>
-        <div className="bg-white p-4">
-          <p className="font-display text-lg font-semibold text-forest-900">{roomName}</p>
-          <p className="mt-1 text-sm text-forest-600">{roomType} • Room {roomNumber}</p>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-lg tracking-tight text-forest-950">{roomName}</p>
+          <p className="mt-0.5 text-[13px] text-forest-600">
+            Room {roomNumber}{roomType && roomType !== roomName ? ` · ${roomType}` : ''}
+          </p>
+
+          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-[14px]">
+            <div>
+              <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">Check-in</dt>
+              <dd className="mt-0.5 font-medium text-forest-950">{formatDate(checkIn)}</dd>
+            </div>
+            <div>
+              <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">Check-out</dt>
+              <dd className="mt-0.5 font-medium text-forest-950">{formatDate(checkOut)}</dd>
+            </div>
+            <div>
+              <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">Guests</dt>
+              <dd className="mt-0.5 font-medium text-forest-950">{guestCount}</dd>
+            </div>
+            <div>
+              <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">Rate</dt>
+              <dd className="mt-0.5 font-medium text-forest-950">{formatCurrency(roomRate)} / night</dd>
+            </div>
+          </dl>
         </div>
       </div>
-
-      <dl className="mt-5 space-y-4 text-sm text-forest-700 pb-3">
-        <div className="flex items-center justify-between">
-          <dt className="text-forest-500">Guests</dt>
-          <dd className="font-semibold text-forest-900">{guestCount}</dd>
-        </div>
-        <div className="flex items-center justify-between">
-          <dt className="text-forest-500">Check-in</dt>
-          <dd className="font-semibold text-forest-900">{checkIn}</dd>
-        </div>
-        <div className="flex items-center justify-between">
-          <dt className="text-forest-500">Check-out</dt>
-          <dd className="font-semibold text-forest-900">{checkOut}</dd>
-        </div>
-        <div className="flex items-center justify-between">
-          <dt className="text-forest-500">Room rate</dt>
-          <dd className="font-semibold text-forest-900">{formatCurrency(roomRate)}</dd>
-        </div>
-      </dl>
-    </div>
+    </section>
   );
 }

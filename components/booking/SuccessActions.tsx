@@ -9,6 +9,9 @@ interface SuccessActionsProps {
   isDownloading?: boolean;
 }
 
+const secondary =
+  'inline-flex items-center justify-center rounded-[4px] border border-forest-900/15 bg-white px-4 py-2.5 text-center text-[14px] font-semibold text-forest-800 transition-colors hover:border-forest-900/30 hover:bg-forest-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:cursor-not-allowed disabled:opacity-60';
+
 export default function SuccessActions({
   onVerifyPayment,
   onDownloadReservation,
@@ -16,41 +19,32 @@ export default function SuccessActions({
   isDownloading = false,
 }: SuccessActionsProps) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Link
-        href="/"
-        className="rounded-xl border border-forest-200 bg-white px-4 py-3 text-center text-sm font-semibold text-forest-700 transition-colors hover:bg-forest-50 focus:outline-none focus:ring-2 focus:ring-gold-500"
-      >
-        Back home
-      </Link>
-      <Link
-        href="/#rooms"
-        className="rounded-xl border border-forest-200 bg-white px-4 py-3 text-center text-sm font-semibold text-forest-700 transition-colors hover:bg-forest-50 focus:outline-none focus:ring-2 focus:ring-gold-500"
-      >
-        Browse more rooms
-      </Link>
+    <div className="space-y-2.5">
       <button
         type="button"
         onClick={onVerifyPayment}
-        className="rounded-xl bg-gold-500 px-4 py-3 text-center text-sm font-semibold text-forest-900 transition-colors hover:bg-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-500"
+        className="btn-gold w-full rounded-[4px] px-4 py-3 text-center text-[14px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2"
       >
-        Verify payment via WhatsApp
+        Send payment receipt on WhatsApp
       </button>
-      <button
-        type="button"
-        onClick={onDownloadReservation}
-        disabled={isDownloading}
-        className="rounded-xl border border-forest-200 bg-white px-4 py-3 text-center text-sm font-semibold text-forest-700 transition-colors hover:bg-forest-50 focus:outline-none focus:ring-2 focus:ring-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {isDownloading ? 'Preparing PDF…' : 'Download reservation'}
-      </button>
-      <button
-        type="button"
-        onClick={onPrintReservation}
-        className="rounded-xl border border-forest-200 bg-white px-4 py-3 text-center text-sm font-semibold text-forest-700 transition-colors hover:bg-forest-50 focus:outline-none focus:ring-2 focus:ring-gold-500 sm:col-span-2"
-      >
-        Print reservation
-      </button>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="button" onClick={onDownloadReservation} disabled={isDownloading} className={secondary}>
+          {isDownloading ? 'Preparing…' : 'Download PDF'}
+        </button>
+        <button type="button" onClick={onPrintReservation} className={secondary}>
+          Print
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <Link href="/" className={secondary}>
+          Back home
+        </Link>
+        <Link href="/#rooms" className={secondary}>
+          Browse rooms
+        </Link>
+      </div>
     </div>
   );
 }
