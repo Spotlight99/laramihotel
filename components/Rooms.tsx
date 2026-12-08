@@ -9,6 +9,8 @@ interface Room {
   room_number: string;
   room_type: string;
   price_per_night: string;
+  half_day_price: string | null;
+  short_rest_price: string | null;
   status: string;
   capacity: number;
   amenities: string[] | string;
@@ -129,6 +131,8 @@ interface RoomGroup {
   key: string;
   type: string;
   price: number;
+  halfDay: number | null;
+  shortRest: number | null;
   capacity: number;
   amenities: string[];
   description: string;
@@ -193,7 +197,11 @@ export default function Rooms() {
     const map = new Map<string, RoomGroup>();
     for (const room of rooms) {
       const price = Number(room.price_per_night) || 0;
-      const key = `${room.room_type}::${price}`;
+      const halfDay = room.half_day_price != null ? Number(room.half_day_price) : null;
+      const shortRest = room.short_rest_price != null ? Number(room.short_rest_price) : null;
+      // Include every rate in the key so two rooms with the same nightly rate
+      // but different half-day/short-rest prices never merge into one row.
+      const key = `${room.room_type}::${price}::${halfDay ?? "-"}::${shortRest ?? "-"}`;
       const existing = map.get(key);
       if (existing) {
         existing.rooms.push(room);
@@ -208,6 +216,8 @@ export default function Rooms() {
           key,
           type: room.room_type,
           price,
+          halfDay,
+          shortRest,
           capacity: room.capacity || 2,
           amenities: cleanAmenities(room.amenities),
           description:
@@ -509,6 +519,13 @@ function RoomRow({
                 </>
               )}
             </p>
+            {(group.halfDay != null || group.shortRest != null) && (
+              <p className="mt-1.5 text-[12px] text-forest-600">
+                {group.halfDay != null && <>Half day (4hrs) {naira(group.halfDay)}</>}
+                {group.halfDay != null && group.shortRest != null && " · "}
+                {group.shortRest != null && <>Short rest {naira(group.shortRest)}</>}
+              </p>
+            )}
           </div>
           <a
             href={href}

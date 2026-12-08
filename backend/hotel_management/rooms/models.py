@@ -1,11 +1,13 @@
 from django.db import models
 
+# Categories only. Prices live on each room (price_per_night / half_day_price /
+# short_rest_price) because the rate card prices rooms individually.
 ROOM_TYPES = [
-    ('STANDARD', 'Standard Room - ₦25,000/night'),
-    ('DELUXE', 'Deluxe Room - ₦35,000/night'),
-    ('EXECUTIVE', 'Executive Room - ₦45,000/night'),
-    ('SUITE', 'Suite - ₦60,000/night'),
-    ('STUDIO', 'Studio - ₦20,000/night'),
+    ('STANDARD', 'Standard Room'),
+    ('DELUXE', 'Deluxe Room'),
+    ('EXECUTIVE', 'Executive Room'),
+    ('SUITE', 'Suite'),
+    ('STUDIO', 'Studio'),
 ]
 
 ROOM_STATUS = [
@@ -50,9 +52,20 @@ class Hotel(models.Model):
 class Room(models.Model):
     hotel = models.ForeignKey(Hotel, on_delete=models.CASCADE, related_name='rooms')
     room_number = models.CharField(max_length=10, unique=True)
-    room_type = models.CharField(max_length=20, choices=ROOM_TYPES)
+    room_type = models.CharField(max_length=20, choices=ROOM_TYPES, default='STANDARD')
+    # Full-day (overnight) rate. This is the headline price on the site.
     price_per_night = models.DecimalField(max_digits=10, decimal_places=2)
+    # Optional shorter stays. Half day is a 4-hour stay; short rest is the
+    # reduced rate offered by a handful of rooms. Both are flat prices for a
+    # single day, not per-night rates.
+    half_day_price = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True)
+    short_rest_price = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True)
     status = models.CharField(max_length=20, choices=ROOM_STATUS, default='AVAILABLE')
+    # Rooms removed from sale keep their booking history but disappear from the
+    # guest site and from availability.
+    is_active = models.BooleanField(default=True)
     capacity = models.IntegerField(default=2)
     amenities = models.TextField(blank=True, null=True)
     description = models.TextField(blank=True, null=True)

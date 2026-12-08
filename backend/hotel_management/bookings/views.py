@@ -129,6 +129,7 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
             ),
             check_in=serializer.validated_data["check_in"],
             check_out=serializer.validated_data["check_out"],
+            rate_type=serializer.validated_data.get("rate_type", "NIGHT"),
             number_of_guests=serializer.validated_data.get(
                 "number_of_guests", 1
             ),

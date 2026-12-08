@@ -48,6 +48,17 @@ class RoomBooking(models.Model):
                              related_name='bookings')
     check_in = models.DateField()
     check_out = models.DateField()
+    # NIGHT (overnight), HALF_DAY (4-hour) or SHORT_REST (short stay). Same-day
+    # rates have check_out equal to check_in.
+    rate_type = models.CharField(
+        max_length=20,
+        choices=[
+            ('NIGHT', 'Full day (overnight)'),
+            ('HALF_DAY', 'Half day (4 hours)'),
+            ('SHORT_REST', 'Short rest'),
+        ],
+        default='NIGHT',
+    )
     number_of_guests = models.IntegerField(default=1)
     special_requests = models.TextField(blank=True)
 

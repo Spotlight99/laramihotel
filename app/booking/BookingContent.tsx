@@ -16,7 +16,8 @@ import ReservationSummary from '@/components/booking/ReservationSummary';
 import PaymentInstructions from '@/components/booking/PaymentInstructions';
 import BookingTimeline from '@/components/booking/BookingTimeline';
 import SuccessActions from '@/components/booking/SuccessActions';
-import { buildWhatsAppUrl, formatCurrency, formatDate, localDateKey, parseDateOnly } from '@/lib/bookingUtils';
+import { buildWhatsAppUrl, formatCurrency, formatDate, localDateKey, parseDateOnly, isSameDayRate, rateLabel, roomRateFor } from '@/lib/bookingUtils';
+import type { RateType } from '@/lib/bookingUtils';
 
 const BOOKING_DATES_STORAGE_KEY = 'kelvina-booking-dates';
 
@@ -39,6 +40,7 @@ export default function BookingPage() {
     special_requests: '',
   });
   const [bookingDates, setBookingDates] = useState({ checkIn: '', checkOut: '' });
+  const [rateType, setRateType] = useState<RateType>('NIGHT');
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [backendErrors, setBackendErrors] = useState<{ fieldErrors: Record<string, string[]>; nonFieldErrors: string[] }>({ fieldErrors: {}, nonFieldErrors: [] });
   const [availabilityState, setAvailabilityState] = useState<{ loading: boolean; checked: boolean; available: boolean | null }>({ loading: false, checked: false, available: null });
@@ -52,6 +54,7 @@ export default function BookingPage() {
     bookingDates,
     formData,
     hotel,
+    rateType,
   });
   const previousRoomIdRef = useRef<string | null>(roomId);
   const availabilityRequestRef = useRef(0);
@@ -64,11 +67,24 @@ export default function BookingPage() {
     return localDateKey(base);
   };
   const minCheckoutDate = bookingDates.checkIn ? getNextDay(bookingDates.checkIn) : today;
-  const computedNights = bookingDates.checkIn && bookingDates.checkOut
-    ? Math.max(1, Math.ceil((new Date(bookingDates.checkOut).getTime() - new Date(bookingDates.checkIn).getTime()) / (1000 * 60 * 60 * 24)))
+  const sameDay = isSameDayRate(rateType);
+  // Same-day stays (half day / short rest) are a single date. The backend
+  // blocks that whole calendar day, so we send check_out = check_in + 1 day.
+  const effectiveCheckOut = sameDay && bookingDates.checkIn ? getNextDay(bookingDates.checkIn) : bookingDates.checkOut;
+  const computedNights = bookingDates.checkIn && effectiveCheckOut
+    ? Math.max(1, Math.ceil((new Date(effectiveCheckOut).getTime() - new Date(bookingDates.checkIn).getTime()) / (1000 * 60 * 60 * 24)))
     : 0;
-  const nightlyTotal = room?.price_per_night ? room.price_per_night * (computedNights || 1) : 0;
+  const selectedRate = roomRateFor(room, rateType);
+  const nightlyTotal = sameDay
+    ? (bookingDates.checkIn ? selectedRate : 0)
+    : (room?.price_per_night ? Number(room.price_per_night) * (computedNights || 1) : 0);
   const estimatedTotal = nightlyTotal;
+  // Which rate tiers this room actually offers.
+  const rateOptions: { value: RateType; price: number }[] = [
+    { value: 'NIGHT', price: Number(room?.price_per_night) || 0 },
+  ];
+  if (room?.half_day_price != null) rateOptions.push({ value: 'HALF_DAY', price: Number(room.half_day_price) });
+  if (room?.short_rest_price != null) rateOptions.push({ value: 'SHORT_REST', price: Number(room.short_rest_price) });
   const buttonLabel = loading
     ? 'Processing reservation...'
     : availabilityState.loading
@@ -134,13 +150,13 @@ export default function BookingPage() {
   }, [error, backendErrors.nonFieldErrors]);
 
   useEffect(() => {
-    if (!room?.id || !bookingDates.checkIn || !bookingDates.checkOut) {
+    if (!room?.id || !bookingDates.checkIn || !effectiveCheckOut) {
       setAvailabilityState({ loading: false, checked: false, available: null });
       return;
     }
 
     const checkInDate = new Date(bookingDates.checkIn);
-    const checkOutDate = new Date(bookingDates.checkOut);
+    const checkOutDate = new Date(effectiveCheckOut);
 
     if (Number.isNaN(checkInDate.getTime()) || Number.isNaN(checkOutDate.getTime()) || checkOutDate <= checkInDate) {
       setAvailabilityState({ loading: false, checked: true, available: false });
@@ -167,7 +183,7 @@ export default function BookingPage() {
         }));
 
         // Use centralized availability service
-        const result = checkRoomAvailability(bookingInfos, bookingDates.checkIn, bookingDates.checkOut);
+        const result = checkRoomAvailability(bookingInfos, bookingDates.checkIn, effectiveCheckOut);
 
         if (isMounted && requestId === availabilityRequestRef.current) {
           setAvailabilityState({ loading: false, checked: true, available: result.available });
@@ -182,7 +198,7 @@ export default function BookingPage() {
     return () => {
       isMounted = false;
     };
-  }, [room?.id, bookingDates.checkIn, bookingDates.checkOut, formData.number_of_guests]);
+  }, [room?.id, bookingDates.checkIn, effectiveCheckOut, rateType, formData.number_of_guests]);
 
   const fetchRoom = async () => {
     setRoomLoading(true);
@@ -219,14 +235,14 @@ export default function BookingPage() {
     const nextErrors: Record<string, string> = {};
 
     if (!bookingDates.checkIn.trim()) {
-      nextErrors.checkIn = 'Please select a check-in date.';
+      nextErrors.checkIn = sameDay ? 'Please select a date for this stay.' : 'Please select a check-in date.';
     }
 
-    if (!bookingDates.checkOut.trim()) {
+    if (!sameDay && !bookingDates.checkOut.trim()) {
       nextErrors.checkOut = 'Please select a check-out date.';
     }
 
-    if (bookingDates.checkIn && bookingDates.checkOut && bookingDates.checkOut <= bookingDates.checkIn) {
+    if (!sameDay && bookingDates.checkIn && bookingDates.checkOut && bookingDates.checkOut <= bookingDates.checkIn) {
       nextErrors.checkOut = 'Check-out date must be after check-in date.';
     }
 
@@ -279,7 +295,8 @@ export default function BookingPage() {
         ...formData,
         room_id: parseInt(roomId!, 10),
         check_in: bookingDates.checkIn,
-        check_out: bookingDates.checkOut,
+        check_out: effectiveCheckOut,
+        rate_type: rateType,
       });
 
       setBookingResult(result);
@@ -329,7 +346,7 @@ export default function BookingPage() {
 
     try {
       // Calculate check-out date
-      const checkOutDate = new Date(bookingDates.checkOut);
+      const checkOutDate = new Date(effectiveCheckOut);
       const checkInDate = new Date(bookingDates.checkIn);
       const numberOfNights = Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24));
 
@@ -345,9 +362,9 @@ export default function BookingPage() {
         roomNumber: bookingResult.booking.room.room_number,
         roomType: bookingResult.booking.room.room_type,
         checkInDate: bookingDates.checkIn,
-        checkOutDate: bookingDates.checkOut,
-        numberOfNights,
-        pricePerNight: bookingResult.booking.room.price_per_night,
+        checkOutDate: effectiveCheckOut,
+        numberOfNights: sameDay ? 0 : numberOfNights,
+        pricePerNight: selectedRate,
         totalAmount: bookingResult.booking.total_price,
         paymentStatus: bookingResult.booking.payment_status || 'UNPAID',
         bookingStatus: bookingResult.booking.status || 'PENDING',
@@ -427,9 +444,11 @@ export default function BookingPage() {
                 roomType={room?.room_type || reservationSummary.roomName}
                 guestCount={reservationSummary.guestCount}
                 checkIn={bookingDates.checkIn}
-                checkOut={bookingDates.checkOut}
+                checkOut={effectiveCheckOut}
                 nights={reservationSummary.nights}
                 roomRate={reservationSummary.roomRate}
+                rateLabel={rateLabel(rateType)}
+                sameDay={sameDay}
               />
 
               <BookingTimeline />
@@ -546,7 +565,9 @@ export default function BookingPage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-forest-500">Selected room</p>
                   <p className="mt-0.5 font-display text-lg tracking-tight text-forest-950">{room.room_type}</p>
-                  <p className="text-[13px] text-forest-600">Room {room.room_number} · {formatCurrency(room.price_per_night)} per night · VAT included</p>
+                  <p className="text-[13px] text-forest-600">
+                    Room {room.room_number} · {formatCurrency(selectedRate)} {sameDay ? rateLabel(rateType).toLowerCase() : 'per night'} · VAT included
+                  </p>
                 </div>
                 {availabilityState.loading ? (
                   <p className="flex items-center gap-2 text-[13px] text-forest-600" role="status">
@@ -560,6 +581,45 @@ export default function BookingPage() {
                 ) : null}
               </div>
 
+              {/* Rate type — only shown when the room offers more than overnight */}
+              {rateOptions.length > 1 && (
+                <section>
+                  <h2 className="font-display text-xl tracking-tight text-forest-950">Choose your rate</h2>
+                  <p className="mt-1 text-[13px] text-forest-600">
+                    Overnight is billed per night. Half day and short rest are a single-day stay.
+                  </p>
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {rateOptions.map((option) => {
+                      const active = rateType === option.value;
+                      return (
+                        <button
+                          type="button"
+                          key={option.value}
+                          onClick={() => {
+                            setRateType(option.value);
+                            setValidationErrors((prev) => ({ ...prev, checkIn: '', checkOut: '' }));
+                            setBackendErrors({ fieldErrors: {}, nonFieldErrors: [] });
+                            setError(null);
+                            setAvailabilityState({ loading: false, checked: false, available: null });
+                          }}
+                          aria-pressed={active}
+                          className={`rounded-[4px] border px-4 py-3 text-left transition ${
+                            active
+                              ? 'border-forest-900 bg-forest-900 text-white'
+                              : 'border-forest-900/15 bg-white text-forest-900 hover:border-forest-900/40'
+                          }`}
+                        >
+                          <span className="block text-[13px] font-semibold">{rateLabel(option.value)}</span>
+                          <span className={`mt-1 block text-[15px] font-display tracking-tight ${active ? 'text-white' : 'text-forest-950'}`}>
+                            {formatCurrency(option.price)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
               {/* Guest details */}
               <section>
                 <h2 className="font-display text-xl tracking-tight text-forest-950">Guest details</h2>
@@ -567,7 +627,7 @@ export default function BookingPage() {
                 <div className="mt-5 space-y-5">
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="check-in">Check-in</label>
+                      <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="check-in">{sameDay ? 'Date' : 'Check-in'}</label>
                       <input
                         id="check-in"
                         type="date"
@@ -593,34 +653,38 @@ export default function BookingPage() {
                       ))}
                     </div>
 
-                    <div>
-                      <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="check-out">Check-out</label>
-                      <input
-                        id="check-out"
-                        type="date"
-                        min={minCheckoutDate}
-                        value={bookingDates.checkOut}
-                        onChange={(e) => {
-                          setBookingDates((prev) => ({ ...prev, checkOut: e.target.value }));
-                          setValidationErrors((prev) => ({ ...prev, checkOut: '' }));
-                          setBackendErrors({ fieldErrors: {}, nonFieldErrors: [] });
-                          setError(null);
-                          setAvailabilityState({ loading: false, checked: false, available: null });
-                        }}
-                        className={fieldClass(Boolean(validationErrors.checkOut || backendErrors.fieldErrors.check_out?.length))}
-                        aria-describedby="date-help"
-                      />
-                      {validationErrors.checkOut && <p className="mt-1.5 text-[13px] text-red-600">{validationErrors.checkOut}</p>}
-                      {backendErrors.fieldErrors.check_out?.map((msg, idx) => (
-                        <p key={idx} className="mt-1.5 text-[13px] text-red-600">{msg}</p>
-                      ))}
-                    </div>
+                    {!sameDay && (
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="check-out">Check-out</label>
+                        <input
+                          id="check-out"
+                          type="date"
+                          min={minCheckoutDate}
+                          value={bookingDates.checkOut}
+                          onChange={(e) => {
+                            setBookingDates((prev) => ({ ...prev, checkOut: e.target.value }));
+                            setValidationErrors((prev) => ({ ...prev, checkOut: '' }));
+                            setBackendErrors({ fieldErrors: {}, nonFieldErrors: [] });
+                            setError(null);
+                            setAvailabilityState({ loading: false, checked: false, available: null });
+                          }}
+                          className={fieldClass(Boolean(validationErrors.checkOut || backendErrors.fieldErrors.check_out?.length))}
+                          aria-describedby="date-help"
+                        />
+                        {validationErrors.checkOut && <p className="mt-1.5 text-[13px] text-red-600">{validationErrors.checkOut}</p>}
+                        {backendErrors.fieldErrors.check_out?.map((msg, idx) => (
+                          <p key={idx} className="mt-1.5 text-[13px] text-red-600">{msg}</p>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <p id="date-help" className="text-[12px] text-forest-600">
-                    {computedNights > 0
-                      ? `${computedNights} ${computedNights === 1 ? 'night' : 'nights'} · ${formatDate(bookingDates.checkIn)} to ${formatDate(bookingDates.checkOut)}`
-                      : 'Choose your arrival and departure dates.'}
+                    {sameDay
+                      ? (bookingDates.checkIn ? `${rateLabel(rateType)} on ${formatDate(bookingDates.checkIn)}` : 'Choose a date for this stay.')
+                      : computedNights > 0
+                        ? `${computedNights} ${computedNights === 1 ? 'night' : 'nights'} · ${formatDate(bookingDates.checkIn)} to ${formatDate(bookingDates.checkOut)}`
+                        : 'Choose your arrival and departure dates.'}
                   </p>
 
                   <div>
@@ -745,24 +809,26 @@ export default function BookingPage() {
 
                   <dl className="mt-5 space-y-0 text-[14px]">
                     <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
-                      <dt className="text-forest-600">Check-in</dt>
+                      <dt className="text-forest-600">{sameDay ? 'Date' : 'Check-in'}</dt>
                       <dd className="font-medium text-forest-950">{bookingDates.checkIn ? formatDate(bookingDates.checkIn) : 'Select date'}</dd>
                     </div>
+                    {!sameDay && (
+                      <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
+                        <dt className="text-forest-600">Check-out</dt>
+                        <dd className="font-medium text-forest-950">{bookingDates.checkOut ? formatDate(bookingDates.checkOut) : 'Select date'}</dd>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
-                      <dt className="text-forest-600">Check-out</dt>
-                      <dd className="font-medium text-forest-950">{bookingDates.checkOut ? formatDate(bookingDates.checkOut) : 'Select date'}</dd>
-                    </div>
-                    <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
-                      <dt className="text-forest-600">Nights</dt>
-                      <dd className="font-medium text-forest-950">{computedNights || 0}</dd>
+                      <dt className="text-forest-600">{sameDay ? 'Duration' : 'Nights'}</dt>
+                      <dd className="font-medium text-forest-950">{sameDay ? rateLabel(rateType) : (computedNights || 0)}</dd>
                     </div>
                     <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
                       <dt className="text-forest-600">Guests</dt>
                       <dd className="font-medium text-forest-950">{formData.number_of_guests}</dd>
                     </div>
                     <div className="flex items-center justify-between border-t border-forest-900/10 py-2.5">
-                      <dt className="text-forest-600">Rate per night</dt>
-                      <dd className="font-medium text-forest-950">{formatCurrency(room.price_per_night)}</dd>
+                      <dt className="text-forest-600">{sameDay ? 'Rate' : 'Rate per night'}</dt>
+                      <dd className="font-medium text-forest-950">{formatCurrency(selectedRate)}</dd>
                     </div>
                   </dl>
 

@@ -34,7 +34,7 @@ class RoomViewSet(viewsets.ReadOnlyModelViewSet):
     endpoints in ``hotel_management.rooms.admin_views``.
     """
 
-    queryset = Room.objects.all()
+    queryset = Room.objects.filter(is_active=True)
     serializer_class = RoomSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['room_number', 'room_type']
@@ -58,7 +58,7 @@ class RoomViewSet(viewsets.ReadOnlyModelViewSet):
         # the manual status flag. A room is only taken out of sale when it is
         # explicitly under maintenance; RESERVED/OCCUPIED are transient labels
         # and must never hide a room from every future date.
-        rooms = Room.objects.exclude(status='MAINTENANCE')
+        rooms = Room.objects.filter(is_active=True).exclude(status='MAINTENANCE')
         
         if room_type:
             rooms = rooms.filter(room_type=room_type)

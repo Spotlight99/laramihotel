@@ -13,6 +13,8 @@ interface ReservationSummaryProps {
   checkOut: string;
   nights: number;
   roomRate: number;
+  rateLabel?: string;
+  sameDay?: boolean;
 }
 
 export default function ReservationSummary({
@@ -25,13 +27,15 @@ export default function ReservationSummary({
   checkOut,
   nights,
   roomRate,
+  rateLabel = 'Overnight',
+  sameDay = false,
 }: ReservationSummaryProps) {
   return (
     <section className="rounded-[6px] border border-forest-900/10 bg-white">
       <div className="flex items-baseline justify-between px-6 pt-6">
         <h2 className="font-display text-xl tracking-tight text-forest-950">Your stay</h2>
         <p className="text-[13px] text-forest-600">
-          {nights} {nights === 1 ? 'night' : 'nights'}
+          {sameDay ? rateLabel : `${nights} ${nights === 1 ? 'night' : 'nights'}`}
         </p>
       </div>
 
@@ -52,12 +56,12 @@ export default function ReservationSummary({
 
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-[14px]">
             <div>
-              <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">Check-in</dt>
+              <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">{sameDay ? 'Date' : 'Check-in'}</dt>
               <dd className="mt-0.5 font-medium text-forest-950">{formatDate(checkIn)}</dd>
             </div>
             <div>
-              <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">Check-out</dt>
-              <dd className="mt-0.5 font-medium text-forest-950">{formatDate(checkOut)}</dd>
+              <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">{sameDay ? 'Duration' : 'Check-out'}</dt>
+              <dd className="mt-0.5 font-medium text-forest-950">{sameDay ? rateLabel : formatDate(checkOut)}</dd>
             </div>
             <div>
               <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">Guests</dt>
@@ -65,7 +69,7 @@ export default function ReservationSummary({
             </div>
             <div>
               <dt className="text-[12px] uppercase tracking-[0.14em] text-forest-500">Rate</dt>
-              <dd className="mt-0.5 font-medium text-forest-950">{formatCurrency(roomRate)} / night</dd>
+              <dd className="mt-0.5 font-medium text-forest-950">{formatCurrency(roomRate)}{sameDay ? '' : ' / night'}</dd>
             </div>
           </dl>
         </div>

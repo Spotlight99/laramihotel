@@ -30,6 +30,8 @@ interface Room {
   room_number: string;
   room_type: string;
   price_per_night: string | number;
+  half_day_price: string | number | null;
+  short_rest_price: string | number | null;
   capacity: number;
   status: string;
   amenities: string[] | string;
@@ -45,6 +47,8 @@ const EMPTY_FORM = {
   room_number: '',
   room_type: 'STANDARD',
   price_per_night: '',
+  half_day_price: '',
+  short_rest_price: '',
   capacity: '2',
   status: 'AVAILABLE',
   amenities: '',
@@ -125,6 +129,8 @@ export default function RoomsManagement() {
       room_number: room.room_number,
       room_type: room.room_type,
       price_per_night: String(room.price_per_night),
+      half_day_price: room.half_day_price != null ? String(room.half_day_price) : '',
+      short_rest_price: room.short_rest_price != null ? String(room.short_rest_price) : '',
       capacity: String(room.capacity),
       status: room.status,
       amenities: Array.isArray(room.amenities) ? room.amenities.join(', ') : room.amenities || '',
@@ -145,9 +151,13 @@ export default function RoomsManagement() {
     const roomNumber = form.room_number.trim();
     const price = parseFloat(form.price_per_night);
     const capacity = parseInt(form.capacity, 10);
+    const halfDay = form.half_day_price.trim() === '' ? null : parseFloat(form.half_day_price);
+    const shortRest = form.short_rest_price.trim() === '' ? null : parseFloat(form.short_rest_price);
     if (!roomNumber) return setError('Enter a room number.');
     if (!Number.isFinite(price) || price <= 0) return setError('Enter a nightly rate greater than zero.');
     if (!Number.isFinite(capacity) || capacity < 1) return setError('Enter a capacity of at least 1 guest.');
+    if (halfDay !== null && (!Number.isFinite(halfDay) || halfDay <= 0)) return setError('Half-day rate must be greater than zero, or leave it blank.');
+    if (shortRest !== null && (!Number.isFinite(shortRest) || shortRest <= 0)) return setError('Short-rest rate must be greater than zero, or leave it blank.');
 
     setSubmitting(true);
     try {
@@ -155,6 +165,8 @@ export default function RoomsManagement() {
         room_number: roomNumber,
         room_type: form.room_type,
         price_per_night: price,
+        half_day_price: halfDay,
+        short_rest_price: shortRest,
         capacity,
         status: form.status,
         amenities: form.amenities.trim(),
@@ -332,6 +344,14 @@ export default function RoomsManagement() {
                       <span className="text-sm font-semibold text-[#0F172A]">
                         {naira(room.price_per_night)}
                       </span>
+                      {(room.half_day_price != null || room.short_rest_price != null) && (
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          {[
+                            room.half_day_price != null ? `Half day ${naira(room.half_day_price)}` : null,
+                            room.short_rest_price != null ? `Short rest ${naira(room.short_rest_price)}` : null,
+                          ].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
                     </td>
                     <td className="px-5 py-4">
                       <RoomStatusBadge status={room.status} />
@@ -496,6 +516,36 @@ export default function RoomsManagement() {
                     placeholder="e.g. 25000"
                     className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/25"
                   />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    Half-day rate (₦)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="500"
+                    value={form.half_day_price}
+                    onChange={(e) => setForm({ ...form, half_day_price: e.target.value })}
+                    placeholder="Blank if not offered"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/25"
+                  />
+                  <p className="text-xs text-slate-400">4-hour stay, same day</p>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    Short-rest rate (₦)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="500"
+                    value={form.short_rest_price}
+                    onChange={(e) => setForm({ ...form, short_rest_price: e.target.value })}
+                    placeholder="Blank if not offered"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#C8A96A] focus:outline-none focus:ring-2 focus:ring-[#C8A96A]/25"
+                  />
+                  <p className="text-xs text-slate-400">Short rest, same day</p>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-sm font-medium text-slate-700">

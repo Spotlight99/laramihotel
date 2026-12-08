@@ -52,6 +52,32 @@ export function calculateSubtotal(pricePerNight: number, nights: number) {
   return Math.max(0, pricePerNight * nights);
 }
 
+export type RateType = 'NIGHT' | 'HALF_DAY' | 'SHORT_REST';
+
+/** Same-day rates are charged once for one calendar day, not per night. */
+export function isSameDayRate(rateType: RateType) {
+  return rateType === 'HALF_DAY' || rateType === 'SHORT_REST';
+}
+
+export function rateLabel(rateType: RateType) {
+  switch (rateType) {
+    case 'HALF_DAY':
+      return 'Half day · 4 hours';
+    case 'SHORT_REST':
+      return 'Short rest';
+    default:
+      return 'Overnight';
+  }
+}
+
+/** The amount a room charges for one unit of the given rate type. */
+export function roomRateFor(room: any, rateType: RateType) {
+  if (!room) return 0;
+  if (rateType === 'HALF_DAY') return Number(room.half_day_price) || 0;
+  if (rateType === 'SHORT_REST') return Number(room.short_rest_price) || 0;
+  return Number(room.price_per_night) || 0;
+}
+
 /** The VAT portion embedded in a VAT-inclusive total (display only). */
 export function calculateVatIncluded(total: number, vatRate = VAT_RATE) {
   return total - total / (1 + vatRate);
@@ -118,22 +144,30 @@ export function prepareReservationData({
   bookingDates,
   formData,
   hotel,
+  rateType = 'NIGHT',
 }: {
   bookingResult: any;
   room: any;
   bookingDates: { checkIn: string; checkOut: string };
   formData: { guest_name: string; guest_email: string; guest_phone: string; number_of_guests: number; special_requests?: string };
   hotel?: any;
+  rateType?: RateType;
 }) {
-  const nights = calculateNights(bookingDates.checkIn, bookingDates.checkOut);
-  const roomRate = room?.price_per_night || bookingResult?.booking?.room?.price_per_night || 0;
+  const sameDay = isSameDayRate(rateType);
+  const nights = sameDay ? 0 : calculateNights(bookingDates.checkIn, bookingDates.checkOut);
+  const roomRate =
+    roomRateFor(room, rateType) ||
+    Number(bookingResult?.booking?.room?.price_per_night) ||
+    0;
 
   // Prefer the server's authoritative total once the booking exists; fall back
   // to the local VAT-inclusive calculation for the pre-submit preview.
   const serverTotal = bookingResult?.booking?.total_price;
   const total = serverTotal !== undefined && serverTotal !== null
     ? Number(serverTotal)
-    : calculateSubtotal(roomRate, nights);
+    : sameDay
+      ? roomRate
+      : calculateSubtotal(roomRate, nights);
 
   const serverVat = bookingResult?.booking?.vat_amount;
   const vatIncluded = serverVat !== undefined && serverVat !== null

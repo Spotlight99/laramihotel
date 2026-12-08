@@ -1,10 +1,13 @@
-from datetime import date
+from datetime import date, timedelta
 
 from rest_framework import serializers
 from .models import RoomBooking, Invoice, HouseKeeping
 from .services.availability import check_room_availability, validate_booking_dates
 from .services.exceptions import InvalidBookingDates, RoomUnavailable
 from hotel_management.rooms.serializers import RoomSerializer
+
+# Rate types that book a single calendar day rather than a night range.
+SAME_DAY_RATES = ("HALF_DAY", "SHORT_REST")
 
 
 class RoomBookingSerializer(serializers.ModelSerializer):
@@ -24,6 +27,7 @@ class RoomBookingSerializer(serializers.ModelSerializer):
             "room_id",
             "check_in",
             "check_out",
+            "rate_type",
             "number_of_guests",
             "special_requests",
             "status",
@@ -56,6 +60,25 @@ class RoomBookingSerializer(serializers.ModelSerializer):
         check_out = attrs.get("check_out")
         room_id = attrs.get("room_id")
         number_of_guests = attrs.get("number_of_guests", 1)
+        rate_type = attrs.get("rate_type") or "NIGHT"
+
+        # Same-day rates (half day / short rest) book one calendar day. The
+        # guest supplies a single date; we store a one-day window so the room
+        # is blocked for that day and the overlap rule still applies.
+        if rate_type in SAME_DAY_RATES:
+            if check_in is None:
+                raise serializers.ValidationError(
+                    "Please choose a date for this stay."
+                )
+            if check_out is None or check_out <= check_in:
+                check_out = check_in + timedelta(days=1)
+                attrs["check_out"] = check_out
+            else:
+                # A same-day stay can only span that single day.
+                if (check_out - check_in).days != 1:
+                    raise serializers.ValidationError(
+                        "A half-day or short-rest stay is a single day."
+                    )
 
         # Validate date logic
         try:
@@ -81,6 +104,14 @@ class RoomBookingSerializer(serializers.ModelSerializer):
                 pk=room_id
             ).first()
             if room:
+                if rate_type == "HALF_DAY" and room.half_day_price is None:
+                    raise serializers.ValidationError(
+                        f"Room {room.room_number} does not offer a half-day rate."
+                    )
+                if rate_type == "SHORT_REST" and room.short_rest_price is None:
+                    raise serializers.ValidationError(
+                        f"Room {room.room_number} does not offer a short-rest rate."
+                    )
                 if room.capacity and number_of_guests > room.capacity:
                     raise serializers.ValidationError(
                         f"Room {room.room_number} sleeps up to "

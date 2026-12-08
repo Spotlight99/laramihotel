@@ -2,13 +2,15 @@ from rest_framework import serializers
 from .models import Hotel, Room
 import json
 
-# Default fallback images for room types
+# Default fallback images, one curated photo per room type. These are only a
+# stop-gap until real photos arrive; each type gets a distinct, calm interior
+# so a list of rooms reads like one coherent hotel rather than a stock collage.
 DEFAULT_IMAGES = {
-    'STANDARD': 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=900&q=80&auto=format&fit=crop',
-    'DELUXE': 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=900&q=80&auto=format&fit=crop',
-    'EXECUTIVE': 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=900&q=80&auto=format&fit=crop',
-    'SUITE': 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=900&q=80&auto=format&fit=crop',
-    'STUDIO': 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=900&q=80&auto=format&fit=crop',
+    'STANDARD': 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1200&q=80&auto=format&fit=crop',
+    'DELUXE': 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&q=80&auto=format&fit=crop',
+    'EXECUTIVE': 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&q=80&auto=format&fit=crop',
+    'SUITE': 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1200&q=80&auto=format&fit=crop',
+    'STUDIO': 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&q=80&auto=format&fit=crop',
 }
 
 class HotelSerializer(serializers.ModelSerializer):
@@ -24,8 +26,9 @@ class RoomSerializer(serializers.ModelSerializer):
     class Meta:
         model = Room
         fields = [
-            'id', 'room_number', 'room_type', 'price_per_night', 
-            'status', 'capacity', 'amenities', 'description', 
+            'id', 'room_number', 'room_type', 'price_per_night',
+            'half_day_price', 'short_rest_price', 'is_active',
+            'status', 'capacity', 'amenities', 'description',
             'image_url', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']

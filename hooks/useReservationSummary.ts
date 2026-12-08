@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { prepareReservationData } from '@/lib/bookingUtils';
+import type { RateType } from '@/lib/bookingUtils';
 
 interface ReservationSummaryProps {
   bookingResult: any;
@@ -9,6 +10,7 @@ interface ReservationSummaryProps {
   bookingDates: { checkIn: string; checkOut: string };
   formData: { guest_name: string; guest_email: string; guest_phone: string; number_of_guests: number; special_requests?: string };
   hotel?: any;
+  rateType?: RateType;
 }
 
 export function useReservationSummary({
@@ -17,6 +19,7 @@ export function useReservationSummary({
   bookingDates,
   formData,
   hotel,
+  rateType = 'NIGHT',
 }: ReservationSummaryProps) {
   return useMemo(
     () =>
@@ -26,7 +29,8 @@ export function useReservationSummary({
         bookingDates,
         formData,
         hotel,
+        rateType,
       }),
-    [bookingResult, room, bookingDates, formData, hotel]
+    [bookingResult, room, bookingDates, formData, hotel, rateType]
   );
 }

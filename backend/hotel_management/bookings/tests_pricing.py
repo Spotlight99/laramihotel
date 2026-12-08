@@ -4,8 +4,10 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
+from .models import RoomBooking
 from .services.pricing import calculate_booking_price
 from .services.booking_service import BookingService
+from .services.availability import is_room_available
 from hotel_management.rooms.models import Room, Hotel
 
 
@@ -89,7 +91,9 @@ class PricingServiceTests(TestCase):
         ) as mock_calculate:
             mock_calculate.return_value = {
                 "nights": 3,
+                "rate_type": "NIGHT",
                 "total": Decimal("451.50"),
+                "vat_included": Decimal("0.00"),
             }
 
             booking = BookingService.create_booking(
@@ -104,7 +108,8 @@ class PricingServiceTests(TestCase):
                 special_requests="",
             )
 
-            mock_calculate.assert_called_once_with(self.room, self.check_in, self.check_out)
+            mock_calculate.assert_called_once_with(
+                self.room, self.check_in, self.check_out, rate_type="NIGHT")
             self.assertEqual(booking.number_of_nights, 3)
             self.assertEqual(booking.total_price, Decimal("451.50"))
 
@@ -139,3 +144,60 @@ class PricingServiceTests(TestCase):
 
         self.assertIsInstance(booking.total_price, Decimal)
         self.assertEqual(booking.total_price, Decimal("451.50"))
+
+
+class RateTierTests(TestCase):
+    """Half-day and short-rest rates."""
+
+    def setUp(self):
+        self.hotel = Hotel.objects.create(
+            name="Tier Hotel", address="1 Tier Rd", phone="+1",
+            email="tier@example.com", manager_whatsapp="+1",
+        )
+        self.room = Room.objects.create(
+            hotel=self.hotel, room_number="T1", room_type="STANDARD",
+            price_per_night=Decimal("19000.00"),
+            half_day_price=Decimal("13000.00"),
+            short_rest_price=Decimal("13000.00"),
+            status='AVAILABLE', capacity=2,
+        )
+        self.day = date.today() + timedelta(days=10)
+
+    def test_half_day_charges_flat_price_and_zero_nights(self):
+        pricing = calculate_booking_price(
+            self.room, self.day, self.day, rate_type="HALF_DAY")
+        self.assertEqual(pricing["nights"], 0)
+        self.assertEqual(pricing["total"], Decimal("13000.00"))
+        self.assertEqual(pricing["rate_type"], "HALF_DAY")
+
+    def test_short_rest_charges_flat_price(self):
+        pricing = calculate_booking_price(
+            self.room, self.day, self.day, rate_type="SHORT_REST")
+        self.assertEqual(pricing["total"], Decimal("13000.00"))
+
+    def test_night_rate_ignores_half_day_columns(self):
+        pricing = calculate_booking_price(
+            self.room, self.day, self.day + timedelta(days=2), rate_type="NIGHT")
+        self.assertEqual(pricing["nights"], 2)
+        self.assertEqual(pricing["total"], Decimal("38000.00"))
+
+    def test_room_without_half_day_price_rejects_half_day(self):
+        plain = Room.objects.create(
+            hotel=self.hotel, room_number="T2", room_type="STANDARD",
+            price_per_night=Decimal("19000.00"), status='AVAILABLE', capacity=2,
+        )
+        with self.assertRaises(ValueError):
+            calculate_booking_price(plain, self.day, self.day, rate_type="HALF_DAY")
+
+    def test_half_day_booking_blocks_the_day_for_overnight(self):
+        # A half-day booking on the day blocks an overnight booking that night.
+        RoomBooking.objects.create(
+            guest_name="A", guest_email="a@x.com", guest_phone="1",
+            room=self.room, check_in=self.day,
+            check_out=self.day + timedelta(days=1),
+            rate_type="HALF_DAY", number_of_guests=1,
+            number_of_nights=0, total_price=Decimal("13000.00"),
+            status="CONFIRMED",
+        )
+        self.assertFalse(is_room_available(
+            self.room, self.day, self.day + timedelta(days=1)))

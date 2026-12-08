@@ -70,6 +70,8 @@ const makeRequest = async (url: string, options: RequestInit = {}) => {
 };
 
 
+export type RateType = 'NIGHT' | 'HALF_DAY' | 'SHORT_REST';
+
 interface BookingRequest {
   guest_name: string;
   guest_email: string;
@@ -77,6 +79,7 @@ interface BookingRequest {
   room_id: number;
   check_in: string;
   check_out: string;
+  rate_type?: RateType;
   number_of_guests: number;
   special_requests?: string;
 }
@@ -86,6 +89,9 @@ interface Room {
   room_number: string;
   room_type: string;
   price_per_night: number;
+  half_day_price: string | null;
+  short_rest_price: string | null;
+  is_active: boolean;
   status: string;
   capacity: number;
   amenities: string[];
