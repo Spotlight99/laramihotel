@@ -25,12 +25,12 @@ def _daily_rate(room, rate_type):
             raise ValueError("This room does not offer a half-day rate.")
         return Decimal(room.half_day_price)
     if rate_type == RATE_SHORT_REST:
-        # Short rest falls back to the half-day price when no distinct short-rest
-        # price is set, since on the rate card the two are the same figure.
-        price = room.short_rest_price if room.short_rest_price is not None else room.half_day_price
-        if price is None:
+        # A room sells a short rest only when the rate card gives it one, so
+        # never borrow the half-day price: a half-day room is not a short-rest
+        # room and would otherwise be sold at a rate the hotel does not offer.
+        if room.short_rest_price is None:
             raise ValueError("This room does not offer a short-rest rate.")
-        return Decimal(price)
+        return Decimal(room.short_rest_price)
     raise ValueError("Unknown rate type.")
 
 

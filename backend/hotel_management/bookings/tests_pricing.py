@@ -201,3 +201,16 @@ class RateTierTests(TestCase):
         )
         self.assertFalse(is_room_available(
             self.room, self.day, self.day + timedelta(days=1)))
+
+    def test_room_without_short_rest_price_rejects_short_rest(self):
+        # A half-day room must not be sold a short rest just because the two
+        # prices happen to match on the rate card.
+        half_day_only = Room.objects.create(
+            hotel=self.hotel, room_number="T3", room_type="STANDARD",
+            price_per_night=Decimal("19000.00"),
+            half_day_price=Decimal("13000.00"),
+            status='AVAILABLE', capacity=2,
+        )
+        with self.assertRaises(ValueError):
+            calculate_booking_price(
+                half_day_only, self.day, self.day, rate_type="SHORT_REST")
