@@ -36,6 +36,7 @@ interface Room {
   price_per_night: string;
   status: string;
   capacity: number;
+  is_active: boolean;
 }
 
 interface Booking {
@@ -118,8 +119,14 @@ export default function AdminDashboard() {
   }, [load]);
 
   const stats = useMemo(() => {
-    const totalRooms = rooms.length;
-    const count = (s: string) => rooms.filter((r) => (r.status || '').toUpperCase() === s).length;
+    // The admin API returns every room, including ones taken off sale, so the
+    // manager can still edit and reactivate them. Those rooms are not part of
+    // the sellable inventory: counting them would report more rooms available
+    // than the guest site can ever sell, and would drag occupancy down.
+    const activeRooms = rooms.filter((r) => r.is_active !== false);
+    const totalRooms = activeRooms.length;
+    const inactiveRooms = rooms.length - totalRooms;
+    const count = (s: string) => activeRooms.filter((r) => (r.status || '').toUpperCase() === s).length;
     const occupied = count('OCCUPIED');
     const available = count('AVAILABLE');
     const reserved = count('RESERVED');
@@ -162,7 +169,7 @@ export default function AdminDashboard() {
     ).length;
 
     return {
-      totalRooms, occupied, available, reserved, occupancyRate,
+      totalRooms, inactiveRooms, occupied, available, reserved, occupancyRate,
       todayRevenue, monthRevenue, monthLabel, checkIns, checkOuts,
     };
   }, [rooms, bookings]);
@@ -184,7 +191,9 @@ export default function AdminDashboard() {
       ['AVAILABLE', 'OCCUPIED', 'RESERVED', 'MAINTENANCE']
         .map((k) => ({
           name: ROOM_LABELS[k],
-          value: rooms.filter((r) => (r.status || '').toUpperCase() === k).length,
+          value: rooms.filter(
+            (r) => r.is_active !== false && (r.status || '').toUpperCase() === k
+          ).length,
           color: ROOM_COLORS[k],
         }))
         .filter((d) => d.value > 0),
@@ -262,7 +271,10 @@ export default function AdminDashboard() {
 
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-4">
           <h3 className="text-sm font-semibold text-[#0F172A]">Room Status</h3>
-          <p className="mb-3 text-xs text-slate-400">{stats.totalRooms} total rooms</p>
+          <p className="mb-3 text-xs text-slate-400">
+            {stats.totalRooms} sellable rooms
+            {stats.inactiveRooms > 0 && ` · ${stats.inactiveRooms} off sale`}
+          </p>
           <ResponsiveContainer width="100%" height={150}>
             <PieChart>
               <Pie data={pieData} cx="50%" cy="50%" innerRadius={45} outerRadius={70} paddingAngle={3} dataKey="value" startAngle={90} endAngle={-270}>
