@@ -13,6 +13,32 @@ DEFAULT_IMAGES = {
     'STUDIO': 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&q=80&auto=format&fit=crop',
 }
 
+# This hotel sells every room as "STANDARD", so the type fallback above would
+# paint all 29 of them with one photo and the list would read as a duplicate
+# grid. Price is the real distinction here, so a standard room without a photo
+# falls back to a photo for its price band instead. Highest band first.
+PRICE_TIER_IMAGES = [
+    (18000, 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?w=1200&q=80&auto=format&fit=crop'),
+    (12500, 'https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=1200&q=80&auto=format&fit=crop'),
+    (9000, 'https://images.unsplash.com/photo-1631049552057-403cdb8f0658?w=1200&q=80&auto=format&fit=crop'),
+    (0, 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&q=80&auto=format&fit=crop'),
+]
+
+
+def _fallback_image(room):
+    """A distinct, stable placeholder for a room that has no photo of its own."""
+    if room.room_type and room.room_type != 'STANDARD':
+        return DEFAULT_IMAGES.get(room.room_type, DEFAULT_IMAGES['STANDARD'])
+    try:
+        price = float(room.price_per_night or 0)
+    except (TypeError, ValueError):
+        price = 0
+    for floor, url in PRICE_TIER_IMAGES:
+        if price >= floor:
+            return url
+    return DEFAULT_IMAGES['STANDARD']
+
+
 class HotelSerializer(serializers.ModelSerializer):
     class Meta:
         model = Hotel
@@ -52,9 +78,9 @@ class RoomSerializer(serializers.ModelSerializer):
         else:
             data['amenities'] = []
         
-        # Provide image URL with fallback to default based on room type
+        # Provide image URL with a fallback when the room has no photo
         if not instance.image_url:
-            data['image_url'] = DEFAULT_IMAGES.get(instance.room_type, DEFAULT_IMAGES['STANDARD'])
+            data['image_url'] = _fallback_image(instance)
         
         return data
 
@@ -85,8 +111,8 @@ class RoomDetailSerializer(serializers.ModelSerializer):
         else:
             data['amenities'] = []
         
-        # Provide image URL with fallback to default based on room type
+        # Provide image URL with a fallback when the room has no photo
         if not instance.image_url:
-            data['image_url'] = DEFAULT_IMAGES.get(instance.room_type, DEFAULT_IMAGES['STANDARD'])
+            data['image_url'] = _fallback_image(instance)
         
         return data
