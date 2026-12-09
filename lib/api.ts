@@ -139,27 +139,36 @@ export const roomsAPI = {
   },
 
   getAll: async () => {
-    const url = `${API_BASE_URL}/rooms/?t=${Date.now()}`;
-    const res = await makeRequest(url, {
-      cache: 'no-store',
-      headers: {
-        'Accept': 'application/json'
-      }
-    });
+    // The API paginates the room catalogue (20 per page by default) and the
+    // hotel has more rooms than fit on one page, so walk every page. Stopping
+    // at page one would silently drop rooms from the public site.
+    let url: string | null = `${API_BASE_URL}/rooms/?t=${Date.now()}`;
+    const result: any[] = [];
+    let pages = 0;
 
-    const data = await res.json();
-    // Determine what we got and extract the array
-    let result: any[] = [];
-    
-    if (Array.isArray(data)) {
-      result = data;
-    } else if (data?.results && Array.isArray(data.results)) {
-      result = data.results;
-    } else {
-      console.warn('Unexpected response format from API:', data);
-      throw new Error('Invalid response format from /rooms/ endpoint');
+    while (url && pages < 50) {
+      const res = await makeRequest(url, {
+        cache: 'no-store',
+        headers: {
+          'Accept': 'application/json'
+        }
+      });
+
+      const data = await res.json();
+
+      if (Array.isArray(data)) {
+        result.push(...data);
+        url = null;
+      } else if (data?.results && Array.isArray(data.results)) {
+        result.push(...data.results);
+        url = data.next || null;
+      } else {
+        console.warn('Unexpected response format from API:', data);
+        throw new Error('Invalid response format from /rooms/ endpoint');
+      }
+      pages += 1;
     }
-    
+
     return result;
   },
 

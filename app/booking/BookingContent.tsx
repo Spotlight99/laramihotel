@@ -203,23 +203,10 @@ export default function BookingPage() {
   const fetchRoom = async () => {
     setRoomLoading(true);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-      const res = await fetch(`${apiUrl}/rooms/?t=${Date.now()}`, { cache: 'no-store' });
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      const data = await res.json();
-
-      let roomsList: any[] = [];
-      if (Array.isArray(data)) {
-        roomsList = data;
-      } else if (data?.results && Array.isArray(data.results)) {
-        roomsList = data.results;
-      } else {
-        setRoom(null);
-        return;
-      }
-
+      // Use the shared API helper so we read every page of the catalogue, not
+      // just the first. With 20-per-page pagination, a page-one-only fetch
+      // would fail to find rooms further down the list.
+      const roomsList = await roomsAPI.getAll();
       const roomNum = parseInt(roomId!, 10);
       const found = roomsList.find((r: any) => r.id === roomNum);
       setRoom(found || null);
