@@ -3,8 +3,15 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Eye, EyeOff, KeyRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, KeyRound, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/auth';
+import AuthShell from '@/components/auth/AuthShell';
+import {
+  AuthAlert,
+  AuthField,
+  AuthSubmit,
+  PasswordInput,
+} from '@/components/auth/AuthFields';
 
 /**
  * Lands here from the password-reset email ("Forgot password?" on the
@@ -24,12 +31,14 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     let cancelled = false;
+    let readyNow = false;
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
       if (cancelled) return;
       if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') {
+        readyNow = true;
         setReady(true);
         setExpired(false);
       }
@@ -37,11 +46,15 @@ export default function ResetPasswordPage() {
 
     // Fallback: an existing session from the recovery link.
     supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled && data.session) setReady(true);
+      if (!cancelled && data.session) {
+        readyNow = true;
+        setReady(true);
+        setExpired(false);
+      }
     });
 
     const timer = window.setTimeout(() => {
-      if (!cancelled) setExpired((prev) => prev || !ready);
+      if (!cancelled && !readyNow) setExpired(true);
     }, 6000);
 
     return () => {
@@ -49,7 +62,6 @@ export default function ResetPasswordPage() {
       subscription.unsubscribe();
       window.clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -75,94 +87,85 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-forest-900 to-forest-800 px-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-display font-bold text-white mb-2">Kelvina Hotel</h1>
-          <p className="text-gold-500 text-sm tracking-widest uppercase">Manager Portal</p>
+    <AuthShell
+      eyebrow="Password recovery"
+      title="Choose a new password."
+      intro="Your reset link has brought you back safely. Choose a password you’ll recognise, then return to the portal."
+    >
+      <form onSubmit={handleSave} className="auth-view space-y-5">
+        <div className="flex items-start gap-3 rounded-xl border border-forest-900/10 bg-white/70 px-4 py-3.5">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest-900 text-gold-300">
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <p className="text-sm leading-relaxed text-forest-800/80">
+            <span className="font-semibold text-forest-950">One quick step.</span> Saving signs you in
+            immediately — there’s no need to remember the old password.
+          </p>
         </div>
 
-        <form onSubmit={handleSave} className="bg-white rounded-2xl shadow-2xl p-8 space-y-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gold-500/15 text-gold-500">
-              <KeyRound className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-2xl font-bold text-forest-900">Set a new password</h2>
-              <p className="text-xs text-gray-500">You’ll be signed in straight after saving.</p>
-            </div>
-          </div>
+        {error && <AuthAlert message={error} />}
 
-          {error && (
-            <div className="p-4 bg-red-100 border border-red-400 rounded-lg">
-              <p className="text-red-700 text-sm">{error}</p>
-            </div>
+        {!ready && expired && (
+          <div role="alert" className="auth-view rounded-xl border border-gold-500/30 bg-gold-50 px-4 py-3.5">
+            <p className="text-sm leading-relaxed text-gold-800">
+              This reset link may have expired or already been used. Return to login, tap
+              “Forgot password?”, and we’ll send a fresh link.
+            </p>
+          </div>
+        )}
+
+        <AuthField label="New password">
+          <PasswordInput
+            id="new-password"
+            value={password}
+            onChange={setPassword}
+            placeholder="At least 6 characters"
+            autoComplete="new-password"
+            minLength={6}
+            show={showPassword}
+            onToggle={() => setShowPassword((value) => !value)}
+            disabled={!ready}
+          />
+        </AuthField>
+
+        <AuthField label="Confirm new password">
+          <PasswordInput
+            id="confirm-password"
+            value={confirm}
+            onChange={setConfirm}
+            placeholder="Type it again"
+            autoComplete="new-password"
+            minLength={6}
+            show={showPassword}
+            onToggle={() => setShowPassword((value) => !value)}
+            disabled={!ready}
+          />
+        </AuthField>
+
+        <AuthSubmit loading={saving} loadingLabel="Saving your password…">
+          {ready ? (
+            <>
+              Save password & enter portal
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </>
+          ) : (
+            <>
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Waiting for your reset link…
+            </>
           )}
+        </AuthSubmit>
 
-          {!ready && expired && (
-            <div className="p-4 bg-amber-50 border border-amber-300 rounded-lg">
-              <p className="text-amber-800 text-sm">
-                This reset link may have expired or already been used. Go back
-                to login and tap “Forgot password?” to get a fresh one.
-              </p>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-semibold text-forest-900 mb-2">New password</label>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                autoComplete="new-password"
-                minLength={6}
-                disabled={!ready}
-                className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 focus:border-transparent outline-none transition disabled:bg-gray-100"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 flex items-center px-3.5 text-gray-400 hover:text-gray-600"
-              >
-                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-semibold text-forest-900 mb-2">Confirm new password</label>
-            <input
-              type={showPassword ? 'text' : 'password'}
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              placeholder="Type it again"
-              autoComplete="new-password"
-              minLength={6}
-              disabled={!ready}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 focus:border-transparent outline-none transition disabled:bg-gray-100"
-              required
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={!ready || saving}
-            className="w-full bg-gold-500 hover:bg-gold-600 disabled:bg-gray-400 text-white font-bold py-3 rounded-lg transition duration-300"
+        <div className="pt-1 text-center">
+          <Link
+            href="/admin/login"
+            className="group inline-flex items-center gap-1.5 text-[13px] font-semibold text-forest-800 transition-colors hover:text-forest-950"
           >
-            {saving ? 'Saving…' : ready ? 'Save password & enter portal' : 'Waiting for your reset link…'}
-          </button>
-
-          <div className="text-center text-sm">
-            <Link href="/admin/login" className="font-semibold text-gold-500 hover:underline">
-              ← Back to login
-            </Link>
-          </div>
-        </form>
-      </div>
-    </div>
+            <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-x-0.5" aria-hidden="true" />
+            Back to sign in
+          </Link>
+        </div>
+      </form>
+    </AuthShell>
   );
 }

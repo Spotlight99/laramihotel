@@ -2,10 +2,18 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Eye, EyeOff, MailCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, MailCheck } from 'lucide-react';
 import { signInWithPassword, supabase } from '@/lib/auth';
 import { checkUserRole, assignRole } from '@/lib/roles';
+import AuthShell from '@/components/auth/AuthShell';
+import {
+  AuthAlert,
+  AuthField,
+  AuthSubmit,
+  AuthSuccess,
+  PasswordInput,
+  authInputClass,
+} from '@/components/auth/AuthFields';
 
 export default function AdminLogin() {
   const router = useRouter();
@@ -61,11 +69,11 @@ export default function AdminLogin() {
       // and point at the reset flow instead of a raw Supabase string.
       if (/invalid login credentials/i.test(message)) {
         setError(
-          'That email or password doesn’t match our records. Please check for typos — or tap “Forgot password?” below to reset it.',
+          'That email or password doesn’t match our records. Please check for typos — or reset your password below.',
         );
       } else if (/email not confirmed/i.test(message)) {
         setError(
-          'This email hasn’t been confirmed yet. Tap “Forgot password?” below and we’ll email you a fresh link to set your password.',
+          'This email hasn’t been confirmed yet. Reset your password below and we’ll email you a fresh link to set it.',
         );
       } else {
         setError(message);
@@ -92,186 +100,132 @@ export default function AdminLogin() {
     }
   };
 
+  const openForgot = () => {
+    setForgotOpen(true);
+    setResetEmail(email.trim());
+    setResetError(null);
+    setResetSent(false);
+  };
+
+  const closeForgot = () => {
+    setForgotOpen(false);
+    setResetSent(false);
+    setResetError(null);
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-forest-900 to-forest-800 px-4">
-      <div className="w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-display font-bold text-white mb-2">
-            Kelvina Hotel
-          </h1>
-          <p className="text-gold-500 text-sm tracking-widest uppercase">
-            Manager Portal
-          </p>
-        </div>
+    <AuthShell
+      eyebrow={forgotOpen ? 'Password recovery' : 'Manager portal'}
+      title={forgotOpen ? 'Reset your password.' : 'Welcome back.'}
+      intro={
+        forgotOpen
+          ? 'Enter the email you sign in with. We’ll send a private link to choose a new password.'
+          : 'Sign in to manage rooms, reservations, payments, and today’s hotel operations.'
+      }
+    >
+      {!forgotOpen ? (
+        <form key="signin" onSubmit={handleLogin} className="auth-view space-y-5">
+          {error && <AuthAlert message={error} />}
 
-        {!forgotOpen ? (
-          /* ─── Sign-in form ─── */
-          <form
-            onSubmit={handleLogin}
-            className="bg-white rounded-2xl shadow-2xl p-8 space-y-6"
-          >
-            <div>
-              <h2 className="text-2xl font-bold text-forest-900 mb-6">
-                Manager Login
-              </h2>
-            </div>
+          <AuthField label="Email address">
+            <input
+              id="manager-email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="manager@kelvinahotel.com"
+              autoComplete="email"
+              className={authInputClass}
+              required
+            />
+          </AuthField>
 
-            {error && (
-              <div className="p-4 bg-red-100 border border-red-400 rounded-lg">
-                <p className="text-red-700 text-sm">{error}</p>
-              </div>
-            )}
-
-            <div>
-              <label className="block text-sm font-semibold text-forest-900 mb-2">
-                Email Address
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="manager@kelvinahotel.com"
-                autoComplete="email"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 focus:border-transparent outline-none transition"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-forest-900 mb-2">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 focus:border-transparent outline-none transition"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute inset-y-0 right-0 flex items-center px-3.5 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
-              </div>
-              <div className="mt-2 text-right">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForgotOpen(true);
-                    setResetEmail(email.trim());
-                    setResetError(null);
-                  }}
-                  className="text-xs font-semibold text-gold-500 hover:underline"
-                >
-                  Forgot password?
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-gold-500 hover:bg-gold-600 disabled:bg-gray-400 text-white font-bold py-3 rounded-lg transition duration-300"
-            >
-              {loading ? 'Logging in...' : 'Login to Dashboard'}
-            </button>
-
-            <div className="text-center text-sm text-gray-600">
-              <p>
-                Don't have an account?{' '}
-                <Link href="/" className="text-gold-500 hover:underline">
-                  Return Home
-                </Link>
-              </p>
-            </div>
-          </form>
-        ) : (
-          /* ─── Forgot-password form ─── */
-          <form
-            onSubmit={handleSendReset}
-            className="bg-white rounded-2xl shadow-2xl p-8 space-y-6"
-          >
-            <div>
-              <h2 className="text-2xl font-bold text-forest-900">Reset your password</h2>
-              <p className="mt-2 text-sm text-gray-600">
-                Enter the email you sign in with and we’ll send you a link to
-                set a new password. Check your inbox (and spam folder).
-              </p>
-            </div>
-
-            {resetError && (
-              <div className="p-4 bg-red-100 border border-red-400 rounded-lg">
-                <p className="text-red-700 text-sm">{resetError}</p>
-              </div>
-            )}
-
-            {resetSent ? (
-              <div className="flex items-start gap-3 rounded-lg bg-green-50 border border-green-200 p-4">
-                <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
-                <p className="text-sm text-green-800">
-                  If <strong>{resetEmail.trim()}</strong> is a manager account,
-                  a password-reset link is on its way. It expires within the
-                  hour — open it on this device if you can.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div>
-                  <label className="block text-sm font-semibold text-forest-900 mb-2">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={resetEmail}
-                    onChange={(e) => setResetEmail(e.target.value)}
-                    placeholder="manager@kelvinahotel.com"
-                    autoComplete="email"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gold-500 focus:border-transparent outline-none transition"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={resetSending}
-                  className="w-full bg-gold-500 hover:bg-gold-600 disabled:bg-gray-400 text-white font-bold py-3 rounded-lg transition duration-300"
-                >
-                  {resetSending ? 'Sending…' : 'Send reset link'}
-                </button>
-              </>
-            )}
-
-            <div className="text-center text-sm">
+          <AuthField
+            label="Password"
+            action={
               <button
                 type="button"
-                onClick={() => {
-                  setForgotOpen(false);
-                  setResetSent(false);
-                  setResetError(null);
-                }}
-                className="font-semibold text-gold-500 hover:underline"
+                onClick={openForgot}
+                className="text-[13px] font-semibold text-gold-600 transition-colors hover:text-gold-700 hover:underline"
               >
-                ← Back to login
+                Forgot password?
               </button>
-            </div>
-          </form>
-        )}
+            }
+          >
+            <PasswordInput
+              id="manager-password"
+              value={password}
+              onChange={setPassword}
+              placeholder="Your password"
+              show={showPassword}
+              onToggle={() => setShowPassword((value) => !value)}
+            />
+          </AuthField>
 
-        {/* Info Box */}
-        <div className="mt-6 bg-forest-800 bg-opacity-50 backdrop-blur rounded-lg p-4 border border-forest-700">
-          <p className="text-sm text-white">
-            <span className="font-semibold">Manager Portal:</span> This is a secure area for hotel managers to manage rooms, bookings, and hotel information.
+          <AuthSubmit loading={loading} loadingLabel="Signing in…">
+            Sign in to the portal
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </AuthSubmit>
+
+          <p className="pt-1 text-center text-[13px] leading-relaxed text-forest-800/60">
+            Trouble signing in? Resetting your password takes less than a minute.
           </p>
-        </div>
-      </div>
-    </div>
+        </form>
+      ) : (
+        <form key="forgot" onSubmit={handleSendReset} className="auth-view space-y-5">
+          {resetError && <AuthAlert message={resetError} />}
+
+          {resetSent ? (
+            <AuthSuccess>
+              <p className="font-semibold text-forest-950">Check your inbox</p>
+              <p className="mt-1 text-forest-800/75">
+                If <strong className="font-semibold text-forest-950">{resetEmail.trim()}</strong> belongs
+                to a manager account, a reset link is on its way. It expires within the hour —
+                open it on this device if you can, and check spam if it does not arrive.
+              </p>
+              <p className="mt-3 inline-flex items-center gap-2 text-[13px] font-medium text-forest-700">
+                <MailCheck className="h-4 w-4" aria-hidden="true" />
+                Ready when you are.
+              </p>
+            </AuthSuccess>
+          ) : (
+            <>
+              <AuthField label="Email address">
+                <input
+                  id="reset-email"
+                  type="email"
+                  value={resetEmail}
+                  onChange={(event) => setResetEmail(event.target.value)}
+                  placeholder="manager@kelvinahotel.com"
+                  autoComplete="email"
+                  className={authInputClass}
+                  required
+                />
+              </AuthField>
+
+              <AuthSubmit loading={resetSending} loadingLabel="Sending your link…">
+                Send reset link
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </AuthSubmit>
+
+              <p className="text-center text-[13px] leading-relaxed text-forest-800/60">
+                We’ll never show whether an email is registered. If it is, the link will arrive shortly.
+              </p>
+            </>
+          )}
+
+          <div className="pt-1 text-center">
+            <button
+              type="button"
+              onClick={closeForgot}
+              className="group inline-flex items-center gap-1.5 text-[13px] font-semibold text-forest-800 transition-colors hover:text-forest-950"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-x-0.5" aria-hidden="true" />
+              Back to sign in
+            </button>
+          </div>
+        </form>
+      )}
+    </AuthShell>
   );
 }
