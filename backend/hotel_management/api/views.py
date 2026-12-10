@@ -17,6 +17,65 @@ class AuthViewSet(viewsets.ViewSet):
 
     permission_classes = [AllowAny]
 
+    @action(detail=False, methods=['post'], url_path='password-reset')
+    def password_reset(self, request):
+        """Branded admin password reset.
+
+        Mints a real Supabase recovery link with the service-role Admin
+        API, then sends it through our own EmailJS pipe so the message
+        follows the same professional structure as booking mail
+        (TRANSITIONS rule for emails, 2026-12-10). Always answers 200
+        with the same body whether or not the account/send succeeded —
+        no account enumeration, same UX as before.
+        """
+        import logging
+        from hotel_management.bookings.services.email_service import (
+            send_password_reset,
+        )
+
+        log = logging.getLogger(__name__)
+        generic_ok = {
+            "message": "If an account exists for that email, a reset link "
+            "has been sent."
+        }
+        email = (request.data.get('email') or '').strip().lower()
+        if not email:
+            return Response(
+                {"error": "Email is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_KEY:
+            log.warning("Password reset: Supabase service key not configured.")
+            return Response(generic_ok, status=status.HTTP_200_OK)
+
+        redirect_to = (
+            (settings.FRONTEND_BASE_URL or '').rstrip('/')
+            + '/admin/reset-password'
+        )
+        try:
+            admin = create_client(
+                settings.SUPABASE_URL, settings.SUPABASE_SERVICE_KEY
+            )
+            res = admin.auth.admin.generate_link(
+                {
+                    "type": "recovery",
+                    "email": email,
+                    "options": {"redirect_to": redirect_to},
+                }
+            )
+            link = (
+                getattr(res, "properties", None) and res.properties.action_link
+            ) or None
+            if not link:
+                log.warning("Password reset: no action_link for %s", email)
+                return Response(generic_ok, status=status.HTTP_200_OK)
+            if not send_password_reset(email, link):
+                log.warning("Password reset: branded send failed for %s", email)
+            return Response(generic_ok, status=status.HTTP_200_OK)
+        except Exception as exc:  # never leak which emails exist
+            log.warning("Password reset failed: %s", exc)
+            return Response(generic_ok, status=status.HTTP_200_OK)
+
     def get_supabase_client(self) -> Client:
         if not settings.SUPABASE_URL or not settings.SUPABASE_KEY:
             raise Exception(

@@ -469,3 +469,67 @@ def build_plain(booking, *, hotel=None, reservation_url: str = "") -> str:
         " ".join(p for p in (getattr(hotel, "phone", ""), getattr(hotel, "email", "")) if p),
     ]
     return "\n".join(lines)
+
+
+# --- Password reset (admin portal) ---------------------------------------
+# RULE (standing, Emmanuel 2026-12-10): every email in this project follows
+# the SAME structure as the booking templates above — 600px table layout,
+# inline CSS only, Georgia/Arial, off-white ground (#FBF9F5), ink text,
+# one gold accent, no images/gradients/exclamation marks. Any new email
+# type gets built into this file following that structure.
+
+def build_password_reset_html(reset_url: str) -> str:
+    """Branded admin password-reset email.
+
+    Sent through the same EmailJS pipe as booking mail (see
+    email_service.send_password_reset) because Supabase's built-in
+    sender is generic and its current dashboard forces custom SMTP
+    before templates can be edited. The reset URL itself is minted by
+    Supabase Admin API (generate_link / recovery), so the token,
+    expiry and security semantics stay Supabase's — only the
+    presentation is ours.
+    """
+    url = escape(reset_url or "", quote=True)
+    return f"""<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Reset your Kelvina Hotel admin password</title>
+</head>
+<body style="margin:0;padding:0;background:#FBF9F5;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FBF9F5;">
+<tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;background:#FFFFFF;border:1px solid #E8E1D4;">
+<tr><td style="padding:28px 36px 0 36px;">
+<p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:22px;color:#1F1D1A;">Kelvina Hotel</p>
+<p style="margin:6px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#8A8172;">Admin portal</p>
+</td></tr>
+<tr><td style="padding:0 36px;"><div style="height:1px;background:#E8E1D4;margin:22px 0 0 0;"></div></td></tr>
+<tr><td style="padding:24px 36px 0 36px;">
+<p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:20px;line-height:1.35;color:#1F1D1A;">Reset your admin password</p>
+<p style="margin:12px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#4A453C;">We received a request to reset the password for the Kelvina Hotel admin portal. Choose a new password below. This link is single-use and expires for your safety.</p>
+</td></tr>
+<tr><td align="center" style="padding:26px 36px 0 36px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="background:#1F1D1A;border-radius:2px;"><a href="{url}" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;">Reset my password</a></td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:22px 36px 0 36px;">
+<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#8A8172;">If the button does not work, copy this link into your browser:<br><a href="{url}" style="color:#9A6F14;word-break:break-all;">{url}</a></p>
+</td></tr>
+<tr><td style="padding:24px 36px 0 36px;">
+<div style="background:#FBF9F5;border:1px solid #E8E1D4;padding:16px 18px;">
+<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#4A453C;"><strong style="color:#1F1D1A;">Did not request this?</strong><br>Ignore this email. Your password stays unchanged and nobody can sign in without it.</p>
+</div>
+</td></tr>
+<tr><td style="padding:0 36px;"><div style="height:1px;background:#E8E1D4;margin:26px 0 0 0;"></div></td></tr>
+<tr><td style="padding:18px 36px 28px 36px;">
+<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#8A8172;">Kelvina Hotel &middot; No 10 Chief Chung St, Aleto Eleme, Port Harcourt<br>+234 814 680 0508 &middot; manager@kelvinahotel.com</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>"""

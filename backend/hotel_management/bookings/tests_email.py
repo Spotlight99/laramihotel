@@ -189,3 +189,29 @@ class EmailStayWordingTests(TestCase):
         rendered = self._render(booking)
         self.assertIn("2 nights", rendered["html"])
         self.assertIn("following day", rendered["html"])
+
+
+class PasswordResetEmailTests(TestCase):
+    """The branded admin reset email must follow the same structure as
+    booking mail: 600px table, inline CSS, no exclamation marks."""
+
+    def test_reset_email_structure(self):
+        from hotel_management.bookings.services.email_templates import (
+            build_password_reset_html,
+        )
+
+        html = build_password_reset_html(
+            "https://kelvinahotel.vercel.app/admin/reset-password?code=x"
+        )
+        self.assertIn("Kelvina Hotel", html)
+        self.assertIn("Reset your admin password", html)
+        self.assertIn("Reset my password", html)
+        self.assertIn("https://kelvinahotel.vercel.app/admin/reset-password", html)
+        self.assertIn("Did not request this", html)
+        self.assertIn("+234 814 680 0508", html)
+        # Same 600px table house style as booking mail, zero images.
+        self.assertIn("width:600px", html)
+        self.assertNotIn("<img", html)
+        # No exclamation marks in copy (the DOCTYPE's own bang is exempt).
+        body = html.split('<body', 1)[1]
+        self.assertNotIn("!", body)

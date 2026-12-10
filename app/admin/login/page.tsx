@@ -87,11 +87,30 @@ export default function AdminLogin() {
     setResetSending(true);
     setResetError(null);
     try {
-      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
-        resetEmail.trim(),
-        { redirectTo: `${window.location.origin}/admin/reset-password` },
-      );
-      if (resetErr) throw resetErr;
+      // Branded reset via the backend (same email structure as booking
+      // mail). The backend mints a real Supabase recovery link and sends
+      // it through EmailJS; this stays fire-and-forget for privacy:
+      // we show the same confirmation either way. If the backend is
+      // unreachable, fall back to Supabase's own sender so a reset
+      // still goes out.
+      const resetEmailValue = resetEmail.trim();
+      try {
+        const apiBase = (
+          process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'
+        ).replace(/\/$/, '');
+        const resp = await fetch(`${apiBase}/auth/password-reset/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: resetEmailValue }),
+        });
+        if (!resp.ok) throw new Error(`reset ${resp.status}`);
+      } catch {
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
+          resetEmailValue,
+          { redirectTo: `${window.location.origin}/admin/reset-password` },
+        );
+        if (resetErr) throw resetErr;
+      }
       setResetSent(true);
     } catch (err: any) {
       setResetError(err?.message || 'Could not send the reset email. Please try again.');
