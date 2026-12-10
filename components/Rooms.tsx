@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, ArrowUpDown, BedDouble, CalendarDays, Check, ChevronDown, Search, SearchX, Users } from 'lucide-react';
@@ -46,6 +46,44 @@ const RATES: { key: RateKey; label: string; priceField: keyof Room }[] = [
 ];
 
 const PAGE_SIZE = 6;
+
+// Rooms board state (rate filter + how many cards are showing) survives a
+// reload in sessionStorage. Without this, "Show more" resets to 6 on every
+// reload: the page shrinks, everything below the grid jumps up, and scroll
+// restoration lands the visitor in the wrong section. Filters/pagers are
+// per-tab session state only — never localStorage (no stale rates across
+// visits), and only valid rates/counts are restored.
+const ROOMS_STATE_KEY = 'rooms-board-state';
+
+interface RoomsBoardState {
+  rate: RateKey;
+  shown: number;
+}
+
+function readBoardState(): RoomsBoardState | null {
+  try {
+    const raw = sessionStorage.getItem(ROOMS_STATE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RoomsBoardState>;
+    const rateOk = parsed.rate === 'night' || parsed.rate === 'halfDay' || parsed.rate === 'shortRest';
+    const shownOk = typeof parsed.shown === 'number' && Number.isFinite(parsed.shown) && parsed.shown > 0;
+    if (!rateOk && !shownOk) return null;
+    return {
+      rate: rateOk ? (parsed.rate as RateKey) : 'night',
+      shown: shownOk ? Math.floor(parsed.shown as number) : PAGE_SIZE,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeBoardState(state: RoomsBoardState) {
+  try {
+    sessionStorage.setItem(ROOMS_STATE_KEY, JSON.stringify(state));
+  } catch {
+    /* storage unavailable — board simply resets on reload */
+  }
+}
 
 const FALLBACKS = [
   'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1200&q=80&auto=format&fit=crop',
@@ -96,6 +134,26 @@ export default function Rooms({ initialRooms }: { initialRooms?: Room[] }) {
   const [minGuests, setMinGuests] = useState(0);
   const [shown, setShown] = useState(PAGE_SIZE);
   const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({});
+  // Hydration guard: only restore board state after mount, so SSR HTML and
+  // the first paint agree (no hydration mismatch, no layout flash).
+  const hydratedRef = useRef(false);
+
+  // Restore rate + page size from this tab's session on mount only.
+  useEffect(() => {
+    const saved = readBoardState();
+    if (saved) {
+      setRate(saved.rate);
+      setShown(saved.shown);
+    }
+    hydratedRef.current = true;
+  }, []);
+
+  // Persist rate + page size as they change (post-hydration only, so the
+  // restore above is never immediately overwritten).
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    writeBoardState({ rate, shown });
+  }, [rate, shown]);
 
   const cheapest = useMemo(
     () => (baseRooms.length ? Math.min(...baseRooms.map((r) => num(r.price_per_night) || Infinity)) : 0),

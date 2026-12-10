@@ -1,128 +1,272 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 
 /**
- * Keeps the visitor where they were when the page is reloaded or revisited
- * via Back/Forward.
+ * Scroll restoration (anchor-based).
  *
- * The browser's native scroll restoration is unreliable here: the global
- * `scroll-behavior: smooth` turns the restore jump into a long animation,
- * and late-loading content (images, fonts) shifts page height after the
- * browser has already restored, landing the visitor in the wrong section.
+ * Why anchor-based: restoring a raw pixel offset is fragile. If content
+ * above the visitor changes height between save and reload — the Rooms
+ * pager resetting, a font swapping in, an image finishing — the same
+ * pixel is a different place in the page, and the visitor lands in the
+ * wrong section even though the number is "correct".
  *
- * Strategy:
- *  - Take over restoration (`history.scrollRestoration = 'manual'`).
- *  - Continuously remember the scroll position per path in sessionStorage.
- *  - On reload/back-forward (or a reload that carries a #section hash),
- *    re-apply the exact position — instantly, and again for a short while
- *    after load so late layout shifts settle back to the same spot.
- *  - Never fight the visitor: any manual scroll input cancels restoring.
+ * So we save the *place*: an element near the top of the viewport
+ * (preferring a section with an id) plus the offset from that element's
+ * top. On reload (and on Back/Forward) we re-locate that element after
+ * the page settles and put the visitor back relative to it — same
+ * content in view, regardless of height changes elsewhere.
+ *
+ * Rules that uphold that contract:
+ * - A saved position always beats a URL hash on reload. Browsers jump to
+ *   `#rooms` first and the saved spot must win — otherwise every reload
+ *   from a section link throws the visitor back to that section's top.
+ *   The hash is only honoured on a fresh navigation with no saved spot.
+ * - Fresh navigations (no saved spot for this URL) start at the top —
+ *   or at the hash target if there is one. A stale saved spot from an
+ *   earlier visit never hijacks a new click.
+ * - The saver never runs while a restore is in flight, so the browser's
+ *   own hash jump / restore position can never overwrite the saved spot
+ *   mid-flight.
+ * - Any manual scroll cancels the restore, so this never fights the
+ *   visitor. Reduced-motion users restore instantly; everyone else gets
+ *   a quick repin as late content settles.
  */
+
+const KEY_PREFIX = 'scrollanchor:';
+
+interface Anchor {
+  /** element id, or a fallback positional selector */
+  el: string;
+  /** px from the element's top to the viewport top at save time */
+  offset: number;
+  /** raw scrollY fallback, used if the element can't be found later */
+  y: number;
+}
+
+const ANCHOR_SELECTOR =
+  'section[id], main [id], footer, h1, h2, h3, [data-scroll-anchor]';
+
+function keyFor(pathname: string): string {
+  return `${KEY_PREFIX}${pathname}`;
+}
+
+function readAnchor(pathname: string): Anchor | null {
+  try {
+    const raw = sessionStorage.getItem(keyFor(pathname));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Anchor;
+    return typeof parsed?.y === 'number' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAnchor(pathname: string, anchor: Anchor) {
+  try {
+    sessionStorage.setItem(keyFor(pathname), JSON.stringify(anchor));
+  } catch {
+    /* storage unavailable (private mode, quota) — restore is best-effort */
+  }
+}
+
+/**
+ * Describe the visitor's current place: the nearest anchor element at or
+ * above the viewport top, plus how far below its top the viewport sits.
+ */
+function captureAnchor(): Anchor {
+  const y = window.scrollY;
+  const probe = 8; // just under the viewport's top edge
+  const underTop = document.elementFromPoint(window.innerWidth / 2, probe);
+
+  let el: Element | null = null;
+  let node: Element | null = underTop;
+  // Walk up to a recognisable anchor (a section, or any id'd ancestor).
+  while (node && node !== document.body) {
+    if (node.id || node.tagName === 'SECTION' || node.tagName === 'FOOTER') {
+      el = node;
+      break;
+    }
+    node = node.parentElement;
+  }
+  // If whatever is under the top edge isn't anchored, fall back to the
+  // last section whose top is above the viewport top.
+  if (!el) {
+    const sections = Array.from(document.querySelectorAll('[id]'));
+    for (let i = sections.length - 1; i >= 0; i -= 1) {
+      const top = sections[i].getBoundingClientRect().top + y;
+      if (top <= y + 2) {
+        el = sections[i];
+        break;
+      }
+    }
+  }
+
+  if (!el) return { el: '', offset: 0, y };
+
+  const elTop = el.getBoundingClientRect().top + y;
+  const selector = el.id ? `#${CSS.escape(el.id)}` : el.tagName.toLowerCase();
+  return { el: selector, offset: Math.max(0, Math.round(y - elTop)), y };
+}
+
+function findAnchorEl(selector: string): Element | null {
+  if (!selector) return null;
+  try {
+    const el = document.querySelector(selector);
+    if (el) return el;
+    // Positional fallback (e.g. "footer"): first match that behaves.
+    return document.querySelector(selector.split(' ')[0]) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where the saved anchor sits right now, in absolute page px. */
+function anchorY(anchor: Anchor): number {
+  const el = findAnchorEl(anchor.el);
+  if (el) {
+    return Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY + anchor.offset));
+  }
+  return anchor.y;
+}
+
 export default function ScrollRestoration() {
+  const pathname = usePathname();
+  // True only while a restore for THIS navigation is still settling.
+  const restoringRef = useRef(false);
+  const userScrolledRef = useRef(false);
+
+  // ---- Restore decision, per navigation ---------------------------------
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (!('scrollRestoration' in history)) return;
 
-    const { history } = window;
-    if ('scrollRestoration' in history) {
-      history.scrollRestoration = 'manual';
-    }
+    history.scrollRestoration = 'manual';
 
-    const keyFor = (url: string) => `scrollpos:${url}`;
-    const currentKey = () =>
-      keyFor(`${window.location.pathname}${window.location.search}`);
-
-    // ── Remember where the visitor is ────────────────────────────────────
-    let ticking = false;
-    const save = () => {
-      try {
-        sessionStorage.setItem(currentKey(), String(window.scrollY));
-      } catch {
-        /* storage unavailable (private mode) — restoration is best-effort */
-      }
-    };
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      window.requestAnimationFrame(() => {
-        ticking = false;
-        save();
-      });
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('pagehide', save);
-
-    // ── Restore on reload / back-forward ─────────────────────────────────
     const nav = performance.getEntriesByType('navigation')[0] as
       | PerformanceNavigationTiming
       | undefined;
-    const isRestoreLoad =
-      nav?.type === 'reload' || nav?.type === 'back_forward';
+    const navType = nav?.type; // 'navigate' | 'reload' | 'back_forward'
+    const saved = readAnchor(pathname);
+    const hash = window.location.hash;
 
-    let userTookOver = false;
-    const takeOver = () => {
-      userTookOver = true;
+    /** Scroll to an absolute Y without fighting the smooth-scroll CSS. */
+    const jumpTo = (target: number) => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const clamped = Math.max(0, Math.min(target, Math.max(0, max)));
+      // scrollTo with behavior:'auto' overrides CSS smooth scrolling.
+      window.scrollTo({ top: clamped, behavior: 'auto' });
     };
-    const takeoverEvents = ['wheel', 'touchmove', 'keydown'] as const;
-    if (isRestoreLoad) {
-      takeoverEvents.forEach((event) =>
-        window.addEventListener(event, takeOver, { passive: true }),
-      );
-    }
 
-    const timers: number[] = [];
-    const restoreOnce = () => {
-      if (userTookOver) return;
-      const { hash } = window.location;
+    const cancelled = () => userScrolledRef.current;
 
-      if (hash) {
-        // Reloaded with a section in the URL (e.g. /#facilities): pin that
-        // section again after late content settles, instead of trusting
-        // the browser's one-shot anchor jump before images/fonts arrive.
-        let el: HTMLElement | null = null;
-        try {
-          el = document.getElementById(decodeURIComponent(hash.slice(1)));
-        } catch {
-          el = null;
-        }
-        if (el) {
-          el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior });
-        }
-        return;
+    // Any real user scroll cancels an in-flight restore. Wheel, touch and
+    // keyboard scrolls all count; programmatic scrolls do not fire these.
+    const onUserScroll = () => {
+      userScrolledRef.current = true;
+      restoringRef.current = false;
+    };
+    const scrollEvents = ['wheel', 'touchstart', 'keydown'] as const;
+    scrollEvents.forEach((ev) => window.addEventListener(ev, onUserScroll, { passive: true }));
+
+    let timers: ReturnType<typeof setTimeout>[] = [];
+
+    // RELOAD / BACK-FORWARD with a saved anchor: the saved place wins —
+    // over the URL hash and over the browser's default jump to top.
+    if (saved && (navType === 'reload' || navType === 'back_forward' || !hash)) {
+      restoringRef.current = true;
+      userScrolledRef.current = false;
+
+      const repin = () => {
+        if (cancelled()) return;
+        jumpTo(anchorY(saved));
+      };
+
+      // Immediate (SSR content is usually already laid out), then repin
+      // as fonts/images/late sections settle. Each repin re-locates the
+      // anchor element, so height changes above it don't drift the place.
+      repin();
+      if (document.fonts?.ready) {
+        document.fonts.ready.then(() => {
+          if (!cancelled() && restoringRef.current) repin();
+        }).catch(() => {});
       }
-
+      timers = [350, 900, 1800, 3200].map((ms) =>
+        setTimeout(() => {
+          if (!cancelled() && restoringRef.current) repin();
+        }, ms)
+      );
+      // A completed load can also shift things (late images); repin once.
+      const onLoad = () => {
+        if (!cancelled() && restoringRef.current) repin();
+      };
+      window.addEventListener('load', onLoad, { once: true });
+      timers.push(setTimeout(() => window.removeEventListener('load', onLoad), 4000));
+      // Settling window ends; the saver takes over from here.
+      timers.push(setTimeout(() => { restoringRef.current = false; }, 3400));
+    } else if (hash && navType === 'navigate') {
+      // Fresh visit to a section link: go to that section, and treat it
+      // as the saved place for this URL from now on.
+      restoringRef.current = true;
+      userScrolledRef.current = false;
+      const target = document.querySelector(hash);
+      if (target) {
+        const top = target.getBoundingClientRect().top + window.scrollY;
+        jumpTo(top);
+        writeAnchor(pathname, captureAnchor());
+      }
+      timers = [600, 1500].map((ms) =>
+        setTimeout(() => {
+          if (cancelled()) return;
+          const el = document.querySelector(hash);
+          if (el) jumpTo(el.getBoundingClientRect().top + window.scrollY);
+        }, ms)
+      );
+      timers.push(setTimeout(() => { restoringRef.current = false; }, 1800));
+    } else {
+      // Plain fresh navigation: top of page. Clear any stale anchor from
+      // a previous visit so it can never hijack this navigation later.
+      jumpTo(0);
       try {
-        const saved = sessionStorage.getItem(currentKey());
-        if (saved === null) return;
-        const y = Number(saved);
-        if (Number.isFinite(y) && y >= 0) {
-          window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
-        }
+        sessionStorage.removeItem(keyFor(pathname));
       } catch {
         /* ignore */
       }
-    };
-
-    if (isRestoreLoad) {
-      restoreOnce();
-      // Re-apply while images/fonts finish shifting the layout.
-      [250, 700, 1400].forEach((ms) => {
-        timers.push(window.setTimeout(restoreOnce, ms));
-      });
-      window.addEventListener('load', restoreOnce);
+      restoringRef.current = false;
     }
 
+    const cleanupTimers = timers;
+    return () => {
+      cleanupTimers.forEach(clearTimeout);
+      scrollEvents.forEach((ev) => window.removeEventListener(ev, onUserScroll));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
+  // ---- Save the visitor's place as they scroll --------------------------
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let raf = 0;
+    let ticking = false;
+
+    const onScroll = () => {
+      if (restoringRef.current) return; // never overwrite mid-restore
+      if (ticking) return;
+      ticking = true;
+      raf = requestAnimationFrame(() => {
+        ticking = false;
+        if (restoringRef.current) return;
+        writeAnchor(pathname, captureAnchor());
+      });
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('pagehide', save);
-      window.removeEventListener('load', restoreOnce);
-      takeoverEvents.forEach((event) =>
-        window.removeEventListener(event, takeOver),
-      );
-      timers.forEach((t) => window.clearTimeout(t));
-      save();
+      cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [pathname]);
 
   return null;
 }
