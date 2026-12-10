@@ -1,7 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { markRestoreDone } from '@/lib/scrollRestore';
+
+/** Layout effect on the client (restore before first hydrated paint),
+ *  plain effect during SSR to avoid React's server warning. */
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 /**
  * Scroll restoration (anchor-based).
@@ -138,7 +144,11 @@ export default function ScrollRestoration() {
   const userScrolledRef = useRef(false);
 
   // ---- Restore decision, per navigation ---------------------------------
-  useEffect(() => {
+  // useIsomorphicLayoutEffect (not useEffect): the first repin must run
+  // synchronously before the browser paints the hydrated tree. The brand
+  // curtain covers everything from SSR paint until markRestoreDone(), so
+  // the visitor never sees the top-of-page flash or any repin travel.
+  useIsomorphicLayoutEffect(() => {
     if (typeof window === 'undefined') return;
     if (!('scrollRestoration' in history)) return;
 
@@ -174,6 +184,34 @@ export default function ScrollRestoration() {
 
     let timers: ReturnType<typeof setTimeout>[] = [];
 
+    // Lock smooth scrolling for the whole settle window: the CSS
+    // `scroll-behavior: smooth` would otherwise turn the browser's own
+    // hash jump into an animated flight under the curtain.
+    const prevBehavior = document.documentElement.style.scrollBehavior;
+    document.documentElement.style.scrollBehavior = 'auto';
+
+    // Signal exactly once per navigation: PageCurtain lifts on this.
+    let doneSignalled = false;
+    const signalDone = () => {
+      if (doneSignalled) return;
+      doneSignalled = true;
+      restoringRef.current = false;
+      document.documentElement.style.scrollBehavior = prevBehavior;
+      markRestoreDone();
+    };
+    // A user scroll cancels the restore — lift the curtain immediately.
+    const origOnUserScroll = onUserScroll;
+    const onUserScrollAndLift = () => {
+      origOnUserScroll();
+      signalDone();
+    };
+    scrollEvents.forEach((ev) =>
+      window.removeEventListener(ev, onUserScroll)
+    );
+    scrollEvents.forEach((ev) =>
+      window.addEventListener(ev, onUserScrollAndLift, { passive: true })
+    );
+
     // RELOAD / BACK-FORWARD with a saved anchor: the saved place wins —
     // over the URL hash and over the browser's default jump to top.
     if (saved && (navType === 'reload' || navType === 'back_forward' || !hash)) {
@@ -188,25 +226,48 @@ export default function ScrollRestoration() {
       // Immediate (SSR content is usually already laid out), then repin
       // as fonts/images/late sections settle. Each repin re-locates the
       // anchor element, so height changes above it don't drift the place.
+      //
+      // Settle detection: a repin only "counts" if the scroll position is
+      // unchanged 250ms later; the first time two consecutive repins agree
+      // (or fonts are ready and position is stable), we signal done and
+      // the curtain lifts. Hard cap 2.2s so the curtain never traps anyone.
       repin();
-      if (document.fonts?.ready) {
-        document.fonts.ready.then(() => {
-          if (!cancelled() && restoringRef.current) repin();
-        }).catch(() => {});
-      }
-      timers = [350, 900, 1800, 3200].map((ms) =>
-        setTimeout(() => {
-          if (!cancelled() && restoringRef.current) repin();
-        }, ms)
-      );
-      // A completed load can also shift things (late images); repin once.
-      const onLoad = () => {
-        if (!cancelled() && restoringRef.current) repin();
+      let lastY = window.scrollY;
+      let stableCount = 0;
+      let loadSeen = document.readyState === 'complete';
+      const settleCheck = () => {
+        if (cancelled()) return;
+        repin();
+        const y = window.scrollY;
+        if (y === lastY) {
+          stableCount += 1;
+        } else {
+          stableCount = 0;
+          lastY = y;
+        }
+        const fontsOk = !document.fonts?.ready || (document.fonts as FontFaceSet & {status?: string}).status !== 'loading';
+        const canFinish = loadSeen && stableCount >= 2 && fontsOk;
+        if (canFinish) {
+          signalDone();
+        }
       };
-      window.addEventListener('load', onLoad, { once: true });
-      timers.push(setTimeout(() => window.removeEventListener('load', onLoad), 4000));
-      // Settling window ends; the saver takes over from here.
-      timers.push(setTimeout(() => { restoringRef.current = false; }, 3400));
+      const onLoad = () => {
+        loadSeen = true;
+        settleCheck();
+      };
+      if (!loadSeen) window.addEventListener('load', onLoad, { once: true });
+      if (document.fonts?.ready) {
+        document.fonts.ready.then(() => settleCheck()).catch(() => {});
+      }
+      timers = [250, 500, 800, 1200, 1700, 2200].map((ms) =>
+        setTimeout(settleCheck, ms)
+      );
+      timers.push(
+        setTimeout(() => {
+          window.removeEventListener('load', onLoad);
+          signalDone(); // hard cap — never hold the curtain hostage
+        }, 2200)
+      );
     } else if (hash && navType === 'navigate') {
       // Fresh visit to a section link: go to that section, and treat it
       // as the saved place for this URL from now on.
@@ -227,13 +288,38 @@ export default function ScrollRestoration() {
         }
       };
       repinHash();
+      let lastY = window.scrollY;
+      let stableCount = 0;
+      let loadSeen = document.readyState === 'complete';
+      const settleCheck = () => {
+        if (cancelled()) return;
+        repinHash();
+        const y = window.scrollY;
+        if (y === lastY) {
+          stableCount += 1;
+        } else {
+          stableCount = 0;
+          lastY = y;
+        }
+        if (loadSeen && stableCount >= 2) signalDone();
+      };
+      const onLoad = () => {
+        loadSeen = true;
+        settleCheck();
+      };
+      if (!loadSeen) window.addEventListener('load', onLoad, { once: true });
       if (document.fonts?.ready) {
-        document.fonts.ready.then(repinHash).catch(() => {});
+        document.fonts.ready.then(settleCheck).catch(() => {});
       }
-      timers = [350, 600, 1200, 2000, 3000].map((ms) =>
-        setTimeout(repinHash, ms)
+      timers = [250, 500, 800, 1200, 1700].map((ms) =>
+        setTimeout(settleCheck, ms)
       );
-      timers.push(setTimeout(() => { restoringRef.current = false; }, 3400));
+      timers.push(
+        setTimeout(() => {
+          window.removeEventListener('load', onLoad);
+          signalDone();
+        }, 1900)
+      );
     } else {
       // Plain fresh navigation: top of page. Clear any stale anchor from
       // a previous visit so it can never hijack this navigation later.
@@ -244,12 +330,16 @@ export default function ScrollRestoration() {
         /* ignore */
       }
       restoringRef.current = false;
+      signalDone();
     }
 
     const cleanupTimers = timers;
     return () => {
       cleanupTimers.forEach(clearTimeout);
-      scrollEvents.forEach((ev) => window.removeEventListener(ev, onUserScroll));
+      scrollEvents.forEach((ev) =>
+        window.removeEventListener(ev, onUserScrollAndLift)
+      );
+      document.documentElement.style.scrollBehavior = prevBehavior;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);

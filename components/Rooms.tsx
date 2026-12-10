@@ -10,6 +10,7 @@ function cn(...inputs: (string | false | null | undefined)[]) {
   return clsx(...inputs);
 }
 import { formatCurrency } from '@/lib/bookingUtils';
+import { readRoomsBoardStateSync, ROOMS_STATE_KEY } from '@/lib/scrollRestore';
 
 export interface Room {
   id: number;
@@ -53,28 +54,10 @@ const PAGE_SIZE = 6;
 // restoration lands the visitor in the wrong section. Filters/pagers are
 // per-tab session state only — never localStorage (no stale rates across
 // visits), and only valid rates/counts are restored.
-const ROOMS_STATE_KEY = 'rooms-board-state';
 
 interface RoomsBoardState {
   rate: RateKey;
   shown: number;
-}
-
-function readBoardState(): RoomsBoardState | null {
-  try {
-    const raw = sessionStorage.getItem(ROOMS_STATE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<RoomsBoardState>;
-    const rateOk = parsed.rate === 'night' || parsed.rate === 'halfDay' || parsed.rate === 'shortRest';
-    const shownOk = typeof parsed.shown === 'number' && Number.isFinite(parsed.shown) && parsed.shown > 0;
-    if (!rateOk && !shownOk) return null;
-    return {
-      rate: rateOk ? (parsed.rate as RateKey) : 'night',
-      shown: shownOk ? Math.floor(parsed.shown as number) : PAGE_SIZE,
-    };
-  } catch {
-    return null;
-  }
 }
 
 function writeBoardState(state: RoomsBoardState) {
@@ -128,23 +111,28 @@ export default function Rooms({ initialRooms }: { initialRooms?: Room[] }) {
     return list;
   }, [initialRooms]);
 
-  const [rate, setRate] = useState<RateKey>('night');
+  // Read the tab's saved pager state synchronously on first render so the
+  // correct room count is in the first paint client-side. Expanding after
+  // mount would grow the page live and make scroll restoration chase it
+  // (the visible fast-scroll on reload). SSR renders defaults; the client
+  // first render uses the saved values — the only post-hydration change is
+  // at most the pager height, covered by the brand curtain until the
+  // restore settle signal.
+  const savedBoard = typeof window !== 'undefined' ? readRoomsBoardStateSync() : null;
+  const [rate, setRate] = useState<RateKey>((savedBoard?.rate as RateKey | undefined) ?? 'night');
   const [sort, setSort] = useState<SortKey>('recommended');
   const [query, setQuery] = useState('');
   const [minGuests, setMinGuests] = useState(0);
-  const [shown, setShown] = useState(PAGE_SIZE);
+  const [shown, setShown] = useState(savedBoard?.shown ?? PAGE_SIZE);
   const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({});
-  // Hydration guard: only restore board state after mount, so SSR HTML and
-  // the first paint agree (no hydration mismatch, no layout flash).
+  // Hydration guard for SAVING only; the restore itself now happens in the
+  // initializers above.
   const hydratedRef = useRef(false);
 
-  // Restore rate + page size from this tab's session on mount only.
+  // Pager state is read synchronously during first render (see the
+  // initializers above), so no post-mount expansion ever moves the page
+  // under scroll restoration. The ref now only gates the save effect.
   useEffect(() => {
-    const saved = readBoardState();
-    if (saved) {
-      setRate(saved.rate);
-      setShown(saved.shown);
-    }
     hydratedRef.current = true;
   }, []);
 
