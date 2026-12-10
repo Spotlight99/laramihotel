@@ -99,3 +99,93 @@ class BookingConfirmationEmailTests(TestCase):
         with mock.patch("requests.post", return_value=response):
             sent = email_service.send_booking_confirmation(self.booking)
         self.assertFalse(sent)
+
+
+class EmailStayWordingTests(TestCase):
+    """Regression: published times (18:00/12:00) and no raw "0 nights".
+
+    Florence's test booking (screenshot, 2026-12-10) arrived by email
+    saying check-in 14:00 / check-out 11:00 and "0 nights" in one place
+    but "1 night" in another. Same-day rates store number_of_nights=0;
+    the template must render a consistent stay label from rate_type.
+    """
+
+    def setUp(self):
+        self.hotel = Hotel.objects.create(
+            name="Kelvina Hotel",
+            address="No 10 Chief Chung St",
+            phone="+2348146800508",
+            email="manager@kelvinahotel.com",
+        )
+        self.room = Room.objects.create(
+            hotel=self.hotel,
+            room_number="D2",
+            room_type="Standard",
+            price_per_night=Decimal("7500.00"),
+            capacity=2,
+        )
+
+    def _booking(self, **kw):
+        defaults = dict(
+            guest_name="Florence",
+            guest_email="florence@example.com",
+            guest_phone="+2348000000000",
+            room=self.room,
+            check_in=date(2026, 12, 10),
+            check_out=date(2026, 12, 11),
+            number_of_guests=1,
+            total_price=Decimal("7500.00"),
+        )
+        defaults.update(kw)
+        return RoomBooking.objects.create(**defaults)
+
+    def _render(self, booking):
+        from .services.email_templates import build_html, build_plain
+
+        return {
+            "html": build_html(booking, hotel=self.hotel),
+            "plain": build_plain(booking, hotel=self.hotel),
+        }
+
+    def test_overnight_uses_published_6pm_and_12pm(self):
+        booking = self._booking(number_of_nights=1, rate_type="NIGHT")
+        rendered = self._render(booking)
+        for body in (rendered["html"], rendered["plain"]):
+            self.assertIn("18:00", body)
+            self.assertIn("12:00", body)
+            self.assertNotIn("14:00", body)
+            self.assertNotIn("11:00", body)
+            self.assertNotIn("0 nights", body)
+            self.assertIn("1 night", body)
+
+    def test_half_day_never_shows_zero_nights(self):
+        booking = self._booking(
+            number_of_nights=0, rate_type="HALF_DAY", total_price=Decimal("7500.00")
+        )
+        rendered = self._render(booking)
+        for body in (rendered["html"], rendered["plain"]):
+            self.assertNotIn("0 nights", body)
+            self.assertIn("1 day", body)
+            self.assertIn("18:00", body)
+            self.assertIn("12:00", body)
+        self.assertIn("Half-day", rendered["plain"])
+
+    def test_short_rest_never_shows_zero_nights(self):
+        booking = self._booking(number_of_nights=0, rate_type="SHORT_REST")
+        rendered = self._render(booking)
+        for body in (rendered["html"], rendered["plain"]):
+            self.assertNotIn("0 nights", body)
+            self.assertIn("1 day", body)
+        self.assertIn("Short rest", rendered["plain"])
+
+    def test_multi_night_label_matches_dates(self):
+        booking = self._booking(
+            check_in=date(2026, 12, 10),
+            check_out=date(2026, 12, 12),
+            number_of_nights=2,
+            rate_type="NIGHT",
+            total_price=Decimal("15000.00"),
+        )
+        rendered = self._render(booking)
+        self.assertIn("2 nights", rendered["html"])
+        self.assertIn("following day", rendered["html"])

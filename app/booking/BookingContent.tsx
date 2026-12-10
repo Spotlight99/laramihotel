@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from 'react';
 import { bookingsAPI, roomsAPI, APIValidationError } from '@/lib/api';
 import { parseValidationError } from '@/lib/apiErrorHandler';
 import { generateReceiptPDF, downloadReceiptAsText, ReceiptData } from '@/lib/receiptGenerator';
+import PrintReceipt from '@/components/booking/PrintReceipt';
 import { useAuth } from '@/lib/authContext';
 import { useHotelInfo } from '@/lib/useHotelInfo';
 import { useReservationSummary } from '@/hooks/useReservationSummary';
@@ -359,7 +360,9 @@ export default function BookingPage() {
         hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
         hotelPhone: hotel?.phone,
         hotelEmail: hotel?.email,
-        issueDate: new Date().toLocaleDateString(),
+        issueDate: new Date().toLocaleDateString('en-NG'),
+        rateType,
+        numberOfGuests: bookingResult.booking.number_of_guests || formData.number_of_guests,
       };
 
       // Try PDF first, fall back to text
@@ -383,6 +386,32 @@ export default function BookingPage() {
 
   // Booking Confirmation Page
   if (bookingResult) {
+    const printReceiptData: ReceiptData = {
+      bookingId: bookingResult.booking.id,
+      invoiceNumber:
+        bookingResult.booking.reference ||
+        bookingResult.invoice?.invoice_number ||
+        `KLV-${bookingResult.booking.id}`,
+      guestName: bookingResult.booking.guest_name,
+      guestEmail: bookingResult.booking.guest_email,
+      guestPhone: bookingResult.booking.guest_phone,
+      roomNumber: bookingResult.booking.room.room_number,
+      roomType: bookingResult.booking.room.room_type,
+      checkInDate: bookingDates.checkIn,
+      checkOutDate: effectiveCheckOut,
+      numberOfNights: sameDay ? 0 : reservationSummary.nights || bookingResult.booking.number_of_nights || 0,
+      pricePerNight: selectedRate,
+      totalAmount: bookingResult.booking.total_price,
+      paymentStatus: bookingResult.booking.payment_status || 'UNPAID',
+      bookingStatus: bookingResult.booking.status || 'PENDING',
+      hotelName: hotel?.name || 'Kelvina Hotel',
+      hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
+      hotelPhone: hotel?.phone,
+      hotelEmail: hotel?.email,
+      issueDate: new Date().toLocaleDateString('en-NG'),
+      rateType,
+      numberOfGuests: bookingResult.booking.number_of_guests || formData.number_of_guests || reservationSummary.guestCount,
+    };
     const paymentPending = (bookingResult.booking.payment_status || 'UNPAID') !== 'PAID';
     const firstName = (reservationSummary.guestName || 'guest').split(' ')[0];
 
@@ -476,6 +505,7 @@ export default function BookingPage() {
           </div>
         </div>
         </div>
+        <PrintReceipt data={printReceiptData} rateType={rateType} numberOfGuests={printReceiptData.numberOfGuests} />
         <Footer />
       </>
     );

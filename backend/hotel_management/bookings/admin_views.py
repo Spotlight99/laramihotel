@@ -4,6 +4,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import JSONParser
 from .models import RoomBooking, Invoice, PAYMENT_STATUS
 from .serializers import RoomBookingSerializer, InvoiceSerializer
@@ -12,6 +13,16 @@ from ..api.authentication import SupabaseAuthentication
 from ..api.permissions import IsManager
 from ..api.audit import record_audit, diff_changes
 from django.utils import timezone
+
+
+class AdminListPagination(PageNumberPagination):
+    # Admin lists are small (dozens of bookings, 29 rooms): fetch in ONE
+    # request instead of following 20-per-page links sequentially — that
+    # waterfall against a sleeping free-tier backend is what made admin
+    # pages feel like they took forever.
+    page_size = 100
+    page_size_query_param = 'page_size'
+    max_page_size = 200
 
 
 class AdminBookingViewSet(viewsets.ModelViewSet):
@@ -25,6 +36,7 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
     authentication_classes = [SupabaseAuthentication]
     permission_classes = [IsAuthenticated, IsManager]
     parser_classes = (JSONParser,)
+    pagination_class = AdminListPagination
 
     # Audit every literal booking edit / delete through the viewset.
     def update(self, request, *args, **kwargs):

@@ -176,9 +176,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     const load = () => {
       adminAPI
-        .getAllBookings()
-        .then((bookings: any[]) => {
+        .getBookings()
+        .then((data: any) => {
           if (cancelled) return;
+          const bookings: any[] = Array.isArray(data) ? data : data?.results || [];
           const pending = (bookings || []).filter((b) => b.status === 'PENDING');
           setNotifications(
             pending.slice(0, 8).map((b) => ({

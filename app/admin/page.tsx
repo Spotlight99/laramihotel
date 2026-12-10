@@ -114,18 +114,16 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     load();
-    // Refresh when the tab regains focus, and every 30s while it is visible,
-    // so new bookings and status changes appear without a manual reload.
+    // Refresh when the tab regains focus, and when the tab regains focus (no timed polling — re-downloading
+    // every booking every 30s is what made these pages crawl).
     const onFocus = () => {
       if (document.visibilityState === 'visible') load();
     };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
-    const id = window.setInterval(onFocus, 30_000);
     return () => {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
-      window.clearInterval(id);
     };
   }, [load]);
 

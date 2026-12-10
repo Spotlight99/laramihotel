@@ -12,6 +12,14 @@ from ..api.authentication import SupabaseAuthentication
 from ..api.permissions import IsManager
 from ..api.audit import record_audit, diff_changes
 from uuid import uuid4
+from rest_framework.pagination import PageNumberPagination
+
+
+class AdminListPagination(PageNumberPagination):
+    # One-request admin list (see bookings admin_views for rationale).
+    page_size = 100
+    page_size_query_param = 'page_size'
+    max_page_size = 200
 
 import os
 
@@ -26,6 +34,7 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
     authentication_classes = [SupabaseAuthentication]
     permission_classes = [IsAuthenticated, IsManager]
     parser_classes = (JSONParser, MultiPartParser, FormParser)
+    pagination_class = AdminListPagination
     
     def update(self, request, *args, **kwargs):
         room = self.get_object()

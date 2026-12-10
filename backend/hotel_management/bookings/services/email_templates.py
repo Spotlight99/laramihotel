@@ -86,6 +86,50 @@ def _payment_label(booking) -> str:
         return "Unpaid"
 
 
+# Kelvina's published stay times (confirmed by management): check-in from
+# 18:00, check-out by 12:00 the following day. Kept in one place so the
+# HTML, plain-text and any future template can never disagree.
+CHECK_IN_TIME = "18:00"
+CHECK_OUT_TIME = "12:00"
+
+
+def _rate_type(booking) -> str:
+    return ((getattr(booking, "rate_type", "") or "NIGHT") or "NIGHT").upper()
+
+
+def _stay_summary(booking) -> dict:
+    """One derived stay description used by every part of the email.
+
+    Same-day rates store number_of_nights=0 (half day / short rest are
+    single-day stays, not nights) — rendering that raw 0 was the
+    "0 nights" bug. Everything derives from rate_type + calendar span
+    here so the preheader, details box, price rows and plain text always
+    agree.
+    """
+    rate = _rate_type(booking)
+    nights = 0
+    if booking.check_in and booking.check_out:
+        nights = (booking.check_out - booking.check_in).days
+    if rate == "HALF_DAY":
+        label = "Half-day stay"
+        duration = "1 day"
+    elif rate == "SHORT_REST":
+        label = "Short rest"
+        duration = "1 day"
+    else:
+        label = "Overnight stay"
+        duration = f"{nights} night{'s' if nights != 1 else ''}" if nights else "1 night"
+    return {
+        "rate_type": rate,
+        "label": label,
+        "duration": duration,
+        "nights": nights,
+        "check_in_time": CHECK_IN_TIME,
+        "check_out_time": CHECK_OUT_TIME,
+        "is_overnight": rate not in ("HALF_DAY", "SHORT_REST"),
+    }
+
+
 def build_subject(booking) -> str:
     """Plain, status-first subject. No spam words, no emoji."""
     return f"Booking confirmed \u2014 Kelvina Hotel (#{booking.reference})"
@@ -93,10 +137,10 @@ def build_subject(booking) -> str:
 
 def build_preheader(booking, currency: str) -> str:
     """A fact the subject does not already carry."""
+    stay = _stay_summary(booking)
     return (
         f"Check-in {_short_date(booking.check_in)} \u00b7 "
-        f"{booking.number_of_nights} night"
-        f"{'s' if booking.number_of_nights != 1 else ''} \u00b7 "
+        f"{stay['duration']} \u00b7 "
         f"Total {_money(booking.total_price, currency)}"
     )
 
@@ -104,10 +148,10 @@ def build_preheader(booking, currency: str) -> str:
 def _price_rows(booking, currency: str) -> str:
     total = Decimal(booking.total_price or 0)
     vat = Decimal(booking.vat_amount or 0)
-    nights = booking.number_of_nights or 1
+    stay = _stay_summary(booking)
     rate = Decimal(booking.room.price_per_night or 0)
     label = escape(_room_type_label(booking.room))
-    nights_label = f"{nights} night{'s' if nights != 1 else ''}"
+    nights_label = stay["duration"]
 
     # A real receipt: rate on its own line, quantity beneath it, then the
     # total. Keeping the rate and the quantity on separate lines stops the
@@ -183,6 +227,26 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
     room_label = f"{escape(_room_type_label(booking.room))} \u00b7 Room {escape(booking.room.room_number)}"
     guests = booking.number_of_guests or 1
     guests_label = f"{guests} guest{'s' if guests != 1 else ''}"
+    stay = _stay_summary(booking)
+    stay_duration = escape(stay["duration"])
+    check_in_hint = (
+        "from 18:00 (6pm)" if stay["is_overnight"] else "from 18:00 (6pm) on your stay day"
+    )
+    check_out_hint = (
+        "by 12:00 noon the following day" if stay["is_overnight"] else "by 12:00 noon"
+    )
+    holding_text = (
+        "We are holding your room for the dates above. Please arrive after 18:00 "
+        "on your check-in date and vacate by 12:00 noon on your check-out date "
+        "unless a prior arrangement has been made. Bring a valid ID. To settle "
+        "payment or ask anything before you travel, message us on "
+        f"{wa_anchor}."
+        if stay["is_overnight"]
+        else "We are holding your room for the date above. Please arrive after "
+        "18:00 and vacate by 12:00 noon the following day unless a prior "
+        "arrangement has been made. Bring a valid ID. To settle payment or ask "
+        f"anything before you travel, message us on {wa_anchor}."
+    )
     payment = escape(_payment_label(booking))
     preheader = escape(build_preheader(booking, currency))
 
@@ -296,13 +360,13 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
                         <td width="50%" valign="top" class="date-col" style="padding-right:16px;">
                           {_label("Check-in")}
                           <div style="font-size:15px;color:{INK};">{_long_date(booking.check_in)}</div>
-                          <div style="font-size:13px;color:{MUTED};">from 14:00</div>
+                          <div style="font-size:13px;color:{MUTED};">{check_in_hint}</div>
                         </td>
                         <td width="50%" valign="top" class="date-col date-divider"
                             style="padding-left:16px;border-left:1px solid {HAIRLINE};">
                           {_label("Check-out")}
                           <div style="font-size:15px;color:{INK};">{_long_date(booking.check_out)}</div>
-                          <div style="font-size:13px;color:{MUTED};">by 11:00</div>
+                          <div style="font-size:13px;color:{MUTED};">{check_out_hint}</div>
                         </td>
                       </tr>
                     </table>
@@ -314,7 +378,7 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
                       </tr>
                       <tr>
                         <td style="font-size:14px;color:{MUTED};">{guests_label} \u00b7
-                          {booking.number_of_nights} night{'s' if booking.number_of_nights != 1 else ''}</td>
+                          {stay_duration}</td>
                       </tr>
                     </table>
                   </td>
@@ -339,9 +403,7 @@ def build_html(booking, *, hotel=None, reservation_url: str = "") -> str:
               <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:{MUTED};
                           padding-bottom:12px;">What happens next</div>
               <div style="font-size:14px;line-height:1.75;color:{INK};">
-                We are holding your room for the dates above. Please arrive after 14:00 on your
-                check-in day and bring a valid ID. To settle payment or ask anything before you
-                travel, message us on {wa_anchor}.
+                {holding_text}
               </div>
             </td>
           </tr>
@@ -380,6 +442,7 @@ def build_plain(booking, *, hotel=None, reservation_url: str = "") -> str:
     hotel = hotel or getattr(booking.room, "hotel", None)
     currency = settings.HOTEL_CURRENCY or "NGN"
     hotel_name = getattr(hotel, "name", "Kelvina Hotel") or "Kelvina Hotel"
+    stay = _stay_summary(booking)
 
     lines = [
         f"{hotel_name} \u2014 Booking confirmed",
@@ -388,11 +451,11 @@ def build_plain(booking, *, hotel=None, reservation_url: str = "") -> str:
         "",
         f"Reference: {booking.reference}",
         f"Payment:   {_payment_label(booking)}",
-        f"Check-in:  {_long_date(booking.check_in)} (from 14:00)",
-        f"Check-out: {_long_date(booking.check_out)} (by 11:00)",
+        f"Check-in:  {_long_date(booking.check_in)} (from 18:00)",
+        f"Check-out: {_long_date(booking.check_out)} (by 12:00)",
         f"Room:      {_room_type_label(booking.room)} \u00b7 Room {booking.room.room_number}",
         f"Guests:    {booking.number_of_guests}",
-        f"Nights:    {booking.number_of_nights}",
+        f"Stay:      {stay['label']} \u00b7 {stay['duration']}",
         f"Total:     {_money(booking.total_price, currency)}",
     ]
     if reservation_url:

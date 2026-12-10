@@ -1,4 +1,5 @@
 import jsPDF from 'jspdf';
+import { isSameDayRate, rateLabel, type RateType } from './bookingUtils';
 
 export interface ReceiptData {
   bookingId: number;
@@ -20,6 +21,8 @@ export interface ReceiptData {
   hotelPhone?: string;
   hotelEmail?: string;
   issueDate?: string;
+  rateType?: RateType | string;
+  numberOfGuests?: number;
 }
 
 const GOLD: [number, number, number] = [201, 144, 26];
@@ -135,14 +138,23 @@ export const generateReceiptPDF = async (data: ReceiptData) => {
     doc.setFontSize(9);
     doc.setTextColor(...FOREST);
     doc.text('ROOM INFORMATION', rightX, y - 6);
+    const rate = (data.rateType as RateType) || 'NIGHT';
+    const sameDayStay = data.rateType ? isSameDayRate(rate) : data.numberOfNights === 0;
+    const stayText = sameDayStay
+      ? rateLabel(rate === 'NIGHT' ? 'HALF_DAY' : rate)
+      : `${data.numberOfNights} night${data.numberOfNights === 1 ? '' : 's'}`;
+    const rateText = sameDayStay
+      ? `${naira(data.pricePerNight)} · ${rateLabel(rate).toLowerCase()}`
+      : `${naira(data.pricePerNight)} / night`;
     row('Room', `${data.roomNumber} · ${data.roomType}`, rightX, rightX + 26);
-    row('Rate', `${naira(data.pricePerNight)} / night`, rightX, rightX + 26);
-    row('Nights', String(data.numberOfNights), rightX, rightX + 26);
+    row('Rate', rateText, rightX, rightX + 26);
+    row('Stay', stayText, rightX, rightX + 26);
+    if (data.numberOfGuests) row('Guests', String(data.numberOfGuests), rightX, rightX + 26);
     y = Math.max(guestEndY, y) + 4;
 
     sectionTitle('Stay dates');
-    row('Check-in', data.checkInDate, leftX, leftX + 26);
-    row('Check-out', data.checkOutDate, leftX, leftX + 26);
+    row('Check-in', `${data.checkInDate} · from 18:00 (6pm)`, leftX, leftX + 26);
+    row('Check-out', sameDayStay ? `${data.checkOutDate} · by 12:00 noon` : `${data.checkOutDate} · by 12:00 noon the following day`, leftX, leftX + 26);
     y += 2;
 
     // Total

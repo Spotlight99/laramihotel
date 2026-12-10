@@ -103,17 +103,16 @@ export default function BookingsManagement() {
   useEffect(() => {
     load();
     // Keep the list fresh without a manual reload: refetch when the tab regains
-    // focus and every 30s while it is visible.
+    // focus. (No timed polling: re-downloading every booking every
+    // 30s was making this page crawl.)
     const refresh = () => {
       if (document.visibilityState === 'visible') load();
     };
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
-    const id = window.setInterval(refresh, 30_000);
     return () => {
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
-      window.clearInterval(id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

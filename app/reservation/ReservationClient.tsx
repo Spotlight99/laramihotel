@@ -7,6 +7,7 @@ import { bookingsAPI } from '@/lib/api';
 import { generateReceiptPDF, downloadReceiptAsText, ReceiptData } from '@/lib/receiptGenerator';
 import { useHotelInfo } from '@/lib/useHotelInfo';
 import GuestDashboard from '@/components/booking/GuestDashboard';
+import PrintReceipt from '@/components/booking/PrintReceipt';
 import { generateBookingReference, parseDateOnly, localDateKey } from '@/lib/bookingUtils';
 
 interface Booking {
@@ -30,6 +31,8 @@ interface Booking {
   total_price: number;
   amount_paid?: number;
   number_of_nights: number;
+  rate_type?: string;
+  number_of_guests?: number;
   created_at: string;
 }
 
@@ -267,6 +270,7 @@ export default function ReservationClient() {
             </div>
           </div>
         ) : booking ? (
+          <>
           <GuestDashboard
             booking={booking}
             hotel={hotel}
@@ -276,6 +280,35 @@ export default function ReservationClient() {
             onEmailHotel={handleEmailHotel}
             isDownloading={false}
           />
+            {booking && (
+              <PrintReceipt
+                data={{
+                  bookingId: booking.id,
+                  invoiceNumber: bookingReference,
+                  guestName: booking.guest_name,
+                  guestEmail: booking.guest_email,
+                  guestPhone: booking.guest_phone,
+                  roomNumber: booking.room.room_number,
+                  roomType: booking.room.room_type,
+                  checkInDate: formatDate(booking.check_in),
+                  checkOutDate: formatDate(booking.check_out),
+                  numberOfNights: booking.number_of_nights,
+                  pricePerNight: booking.room.price_per_night,
+                  totalAmount: booking.total_price,
+                  paymentStatus: booking.payment_status,
+                  bookingStatus: booking.status,
+                  hotelName: hotel?.name || 'Kelvina Hotel',
+                  hotelAddress: hotel?.address || 'Port Harcourt, Nigeria',
+                  hotelPhone: hotel?.phone,
+                  hotelEmail: hotel?.email,
+                  rateType: booking.rate_type,
+                  numberOfGuests: booking.number_of_guests,
+                }}
+                rateType={booking.rate_type}
+                numberOfGuests={booking.number_of_guests}
+              />
+            )}
+          </>
         ) : (
           <div className="rounded-3xl border border-white/10 bg-white/95 p-10 shadow-lg">
             <div className="mx-auto max-w-2xl text-center">
