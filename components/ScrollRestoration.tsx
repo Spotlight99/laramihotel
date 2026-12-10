@@ -151,12 +151,14 @@ export default function ScrollRestoration() {
     const saved = readAnchor(pathname);
     const hash = window.location.hash;
 
-    /** Scroll to an absolute Y without fighting the smooth-scroll CSS. */
+    /** Scroll to an absolute Y instantly — never animated.
+     *  behavior:'auto' defers to the CSS `scroll-behavior: smooth`, turning
+     *  a restore into a slow crawl the saver then records mid-flight.
+     *  'instant' is explicit in every modern browser (scrollToOptions). */
     const jumpTo = (target: number) => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       const clamped = Math.max(0, Math.min(target, Math.max(0, max)));
-      // scrollTo with behavior:'auto' overrides CSS smooth scrolling.
-      window.scrollTo({ top: clamped, behavior: 'auto' });
+      window.scrollTo({ top: clamped, behavior: 'instant' as ScrollBehavior });
     };
 
     const cancelled = () => userScrolledRef.current;
@@ -208,22 +210,30 @@ export default function ScrollRestoration() {
     } else if (hash && navType === 'navigate') {
       // Fresh visit to a section link: go to that section, and treat it
       // as the saved place for this URL from now on.
+      //
+      // Repin on a settle schedule (not a one-shot): hydration may build
+      // the section after first paint, and late content above it shifts
+      // its top. Each repin re-measures and jumps instantly — the visitor
+      // ends on the section instead of drifting to the top of the page.
       restoringRef.current = true;
       userScrolledRef.current = false;
-      const target = document.querySelector(hash);
-      if (target) {
-        const top = target.getBoundingClientRect().top + window.scrollY;
-        jumpTo(top);
-        writeAnchor(pathname, captureAnchor());
+      const repinHash = () => {
+        if (cancelled()) return;
+        let el: Element | null = null;
+        try { el = document.querySelector(hash); } catch { el = null; }
+        if (el) {
+          jumpTo(el.getBoundingClientRect().top + window.scrollY);
+          writeAnchor(pathname, captureAnchor());
+        }
+      };
+      repinHash();
+      if (document.fonts?.ready) {
+        document.fonts.ready.then(repinHash).catch(() => {});
       }
-      timers = [600, 1500].map((ms) =>
-        setTimeout(() => {
-          if (cancelled()) return;
-          const el = document.querySelector(hash);
-          if (el) jumpTo(el.getBoundingClientRect().top + window.scrollY);
-        }, ms)
+      timers = [350, 600, 1200, 2000, 3000].map((ms) =>
+        setTimeout(repinHash, ms)
       );
-      timers.push(setTimeout(() => { restoringRef.current = false; }, 1800));
+      timers.push(setTimeout(() => { restoringRef.current = false; }, 3400));
     } else {
       // Plain fresh navigation: top of page. Clear any stale anchor from
       // a previous visit so it can never hijack this navigation later.
@@ -245,26 +255,29 @@ export default function ScrollRestoration() {
   }, [pathname]);
 
   // ---- Save the visitor's place as they scroll --------------------------
+  // Debounced 200ms: only a settled position is ever recorded. During any
+  // programmatic flight (browser hash jump, anchor smooth-scroll) every
+  // intermediate position is ignored, so a reload mid-flight can never
+  // persist a half-travelled spot over the real one. Paused entirely
+  // while a restore is running.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    let raf = 0;
-    let ticking = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
     const onScroll = () => {
       if (restoringRef.current) return; // never overwrite mid-restore
-      if (ticking) return;
-      ticking = true;
-      raf = requestAnimationFrame(() => {
-        ticking = false;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
         if (restoringRef.current) return;
         writeAnchor(pathname, captureAnchor());
-      });
+      }, 200);
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
-      cancelAnimationFrame(raf);
+      if (timer) clearTimeout(timer);
     };
   }, [pathname]);
 
