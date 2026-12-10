@@ -186,6 +186,8 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
    animates to its natural height). Links cascade with a small stagger.
    The menu stays mounted while closing so the exit animation plays. */
 .mobile-menu {
+  position: relative;
+  z-index: 10;
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1);
@@ -210,6 +212,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .menu-backdrop {
   position: fixed;
   inset: 0;
+  z-index: 0;
   background: rgba(11, 26, 18, 0.45);
   opacity: 0;
   pointer-events: none;

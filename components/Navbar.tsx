@@ -65,7 +65,7 @@ export default function Navbar() {
           : "bg-transparent"
       }`}
     >
-      <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-6">
+      <div className="relative z-10 mx-auto flex h-[72px] max-w-7xl items-center justify-between px-6">
         {/* Brand */}
         <a href={onHome ? "#home" : "/"} className="flex items-center gap-3" aria-label="Kelvina Hotel — home">
           <span
