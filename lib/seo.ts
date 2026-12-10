@@ -3,9 +3,8 @@
  * and structured data (JSON-LD). Keep these identical to the Google Business
  * Profile listing (name, address, phone) — consistency is a ranking signal.
  *
- * NOTE: check-in time has NOT been confirmed by the hotel yet, so it is
- * deliberately omitted from schema and FAQ copy. Confirm with management
- * and add `checkInTime` here + in the FAQ section, then rebuild.
+ * Check-in (6pm) and check-out (12pm following day) times confirmed by
+ * Emmanuel (2026-12-10).
  */
 
 export const SITE_URL = "https://kelvinahotel.vercel.app";
@@ -29,7 +28,8 @@ export const HOTEL = {
   priceCurrency: "NGN",
   minPrice: "3000",
   maxPrice: "90000",
-  // Confirmed by Emmanuel (2026-12-10): check-out is 12pm the following day.
+  // Confirmed by Emmanuel (2026-12-10): check-in 6pm, check-out 12pm following day.
+  checkInTime: "18:00",
   checkOutTime: "12:00",
 } as const;
 
@@ -67,6 +67,7 @@ export const hotelJsonLd = {
   priceRange: HOTEL.priceRange,
   currenciesAccepted: "NGN",
   paymentAccepted: "Cash, Bank transfer",
+  checkinTime: HOTEL.checkInTime,
   checkoutTime: HOTEL.checkOutTime,
   address: {
     "@type": "PostalAddress",
@@ -107,9 +108,9 @@ export const FAQ_ITEMS = [
       "Rooms range from ₦3,000 to ₦90,000 depending on the room and rate. Most rooms offer an overnight rate plus a half-day (4-hour) option, and selected rooms offer a short-rest rate. All prices shown online include VAT, and booking direct carries no agent fees.",
   },
   {
-    question: "What time is check-out?",
+    question: "What time is check-in and check-out?",
     answer:
-      "Check-out is 12:00 noon on the following day. If you need a later check-out, message reception on WhatsApp at +234 814 680 0508 and we will do our best to help.",
+      "Check-in is from 6:00pm, and check-out is 12:00 noon on the following day. If you need an earlier check-in or a later check-out, message reception on WhatsApp at +234 814 680 0508 and we will do our best to help.",
   },
   {
     question: "How do I book a room at Kelvina Hotel?",
