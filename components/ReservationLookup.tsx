@@ -55,6 +55,7 @@ interface Booking {
   payment_status: string;
   total_price: number;
   amount_paid?: number;
+  special_requests?: string;
   number_of_nights: number;
   created_at: string;
 }
@@ -554,45 +555,37 @@ export default function ReservationLookup() {
                           <ChevronDown className={cn('h-4 w-4 shrink-0 text-gold-600 transition-transform duration-300', expanded && 'rotate-180')} aria-hidden="true" />
                         </button>
 
-                        <div
-                          id={`reservation-details-${booking.id}`}
-                          hidden={!expanded}
-                          className="grid grid-cols-1 gap-x-6 gap-y-4 pb-2 text-sm sm:grid-cols-2"
-                        >
-                          <div>
-                            <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-forest-500">Guest</h4>
-                            <div className="space-y-1 break-words text-forest-700">
-                              <p>{booking.guest_name}</p>
-                              <p>{booking.guest_email}</p>
-                              <p>{booking.guest_phone}</p>
+                        {/* Only what the card summary doesn't already show.
+                            Conditionally rendered (no `hidden` attr): the
+                            Tailwind `grid` display overrides the browser's
+                            [hidden] rule, which is why this panel used to
+                            be stuck visible and the toggle looked dead. */}
+                        {expanded && (
+                          <div
+                            id={`reservation-details-${booking.id}`}
+                            className="auth-view grid grid-cols-1 gap-x-6 gap-y-4 pb-2 text-sm sm:grid-cols-2"
+                          >
+                            <div>
+                              <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-forest-500">Guest contact</h4>
+                              <div className="space-y-1 break-words text-forest-700">
+                                <p>{booking.guest_email}</p>
+                                <p>{booking.guest_phone}</p>
+                              </div>
+                            </div>
+                            <div>
+                              <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-forest-500">Booking</h4>
+                              <div className="space-y-1 text-forest-700">
+                                <p>Booked {formatDate(booking.created_at)}</p>
+                                {booking.amount_paid !== undefined && (
+                                  <p>Amount paid: {formatCurrency(Number(booking.amount_paid))}</p>
+                                )}
+                                {booking.special_requests && (
+                                  <p className="break-words">Note: {booking.special_requests}</p>
+                                )}
+                              </div>
                             </div>
                           </div>
-                          <div>
-                            <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-forest-500">Room &amp; rate</h4>
-                            <div className="space-y-1 text-forest-700">
-                              <p>{booking.room.room_number} · {booking.room.room_type}</p>
-                              <p>{formatCurrency(stay.rateAmount)} / {stay.unit}</p>
-                              <p>{stay.label}</p>
-                            </div>
-                          </div>
-                          <div>
-                            <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-forest-500">Stay dates</h4>
-                            <div className="space-y-1 text-forest-700">
-                              <p>Check-in: {formatDate(booking.check_in)} · from 6:00pm</p>
-                              <p>Check-out: {formatDate(booking.check_out)} · by 12:00 noon</p>
-                            </div>
-                          </div>
-                          <div>
-                            <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-forest-500">Pricing</h4>
-                            <div className="space-y-1 text-forest-700">
-                              <p className="font-semibold text-forest-950">{formatCurrency(booking.total_price)}</p>
-                              <p>VAT included · booked {formatDate(booking.created_at)}</p>
-                              {booking.amount_paid !== undefined && (
-                                <p>Amount paid: {formatCurrency(Number(booking.amount_paid))}</p>
-                              )}
-                            </div>
-                          </div>
-                        </div>
+                        )}
                       </div>
 
                       {/* Actions — one primary, quiet destructive below */}
