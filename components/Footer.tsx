@@ -6,6 +6,7 @@ const NAV = [
   { href: "#rooms", label: "Rooms" },
   { href: "#facilities", label: "Facilities" },
   { href: "#location", label: "Location" },
+  { href: "#faq", label: "FAQ" },
   { href: "#contact", label: "Contact" },
 ];
 
@@ -28,7 +29,7 @@ export default function Footer() {
           {/* Nav */}
           <nav className="flex flex-wrap justify-center gap-x-7 gap-y-3 text-[12px] font-medium uppercase tracking-[0.18em]">
             {NAV.map((l) => (
-              <a key={l.href} href={l.href} className="transition-colors hover:text-gold-400">
+              <a key={l.href} href={l.href} className="link-underline transition-colors hover:text-gold-400">
                 {l.label}
               </a>
             ))}

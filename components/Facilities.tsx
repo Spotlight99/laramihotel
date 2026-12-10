@@ -55,6 +55,8 @@ const facilities = [
   },
 ];
 
+import Reveal from "@/components/Reveal";
+
 export default function Facilities() {
   return (
     <section id="facilities" className="relative overflow-hidden bg-forest-950 py-20 sm:py-28">
@@ -64,7 +66,7 @@ export default function Facilities() {
       </div>
 
       <div className="relative z-10 mx-auto max-w-7xl px-6">
-        <div className="mb-14 max-w-2xl">
+        <Reveal className="mb-14 max-w-2xl">
           <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-300">
             Hotel Facilities
           </p>
@@ -75,21 +77,21 @@ export default function Facilities() {
             From a full-service restaurant to a karaoke lounge and round-the-clock
             security, the essentials are taken care of.
           </p>
-        </div>
+        </Reveal>
 
         <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
-          {facilities.map((f) => (
-            <div key={f.title} className="group bg-forest-950 p-8 transition-colors hover:bg-forest-900">
+          {facilities.map((f, i) => (
+            <Reveal key={f.title} delay={Math.min(i, 5) * 75} className="group bg-forest-950 p-8 transition-colors hover:bg-forest-900">
               <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gold-500/10 text-gold-300 transition-colors group-hover:bg-gold-500/20">
                 {f.icon}
               </div>
               <h3 className="mb-1.5 font-display text-lg font-medium text-white">{f.title}</h3>
               <p className="text-[13px] leading-relaxed text-white/55">{f.description}</p>
-            </div>
+            </Reveal>
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-5 rounded-2xl border border-gold-500/20 bg-gold-500/[0.07] p-7 sm:flex-row sm:items-center">
+        <Reveal variant="scale" className="mt-12 flex flex-col items-start justify-between gap-5 rounded-2xl border border-gold-500/20 bg-gold-500/[0.07] p-7 sm:flex-row sm:items-center">
           <div>
             <h3 className="font-display text-lg font-medium text-white">Ready when you are</h3>
             <p className="mt-1 text-[13px] text-white/60">Reserve a room at Kelvina Hotel today.</p>
@@ -100,7 +102,7 @@ export default function Facilities() {
           >
             View rooms &amp; rates
           </a>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

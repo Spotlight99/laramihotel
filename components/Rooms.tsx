@@ -334,7 +334,9 @@ export default function Rooms() {
           </div>
         </div>
 
-        <p className="mb-8 px-1 text-[12px] text-forest-600" aria-live="polite">
+        <p className="mb-8 flex items-center gap-2 px-1 text-[12px] text-forest-600" aria-live="polite">
+          <span className="soft-pulse inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-forest-600" aria-hidden="true" />
+          <span>
           {nights > 0
             ? searched
               ? availableIds
@@ -354,6 +356,7 @@ export default function Rooms() {
               {" "}Show all rooms
             </button>
           )}
+          </span>
         </p>
 
         {/* States */}
@@ -407,9 +410,10 @@ export default function Rooms() {
         {/* Room rows */}
         {!loading && !error && visible.length > 0 && (
           <div className="border-t border-forest-900/10">
-            {visible.map((group) => (
+            {visible.map((group, idx) => (
               <RoomRow
                 key={group.key}
+                rowIndex={idx}
                 group={group}
                 nights={nights}
                 href={bookingHref(group)}
@@ -430,8 +434,10 @@ function RoomRow({
   href,
   availableCount,
   showPosition,
+  rowIndex = 0,
 }: {
   group: RoomGroup;
+  rowIndex?: number;
   nights: number;
   href: string;
   availableCount: number | null;
@@ -460,7 +466,7 @@ function RoomRow({
       : null;
 
   return (
-    <article className="group grid gap-6 border-b border-forest-900/10 py-8 first:pt-6 sm:grid-cols-12 sm:gap-8 sm:py-10">
+    <article className="reveal is-visible group grid gap-6 border-b border-forest-900/10 py-8 first:pt-6 sm:grid-cols-12 sm:gap-8 sm:py-10" style={{ "--reveal-delay": `${Math.min(rowIndex, 6) * 60}ms` } as React.CSSProperties}>
       <a
         href={href}
         className="relative block overflow-hidden rounded-[4px] bg-forest-100 sm:col-span-5"

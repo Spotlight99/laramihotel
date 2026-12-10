@@ -8,6 +8,8 @@ import Footer from "@/components/Footer";
 import ReservationLookup from "@/components/ReservationLookup";
 import BackToTop from "@/components/BackToTop";
 import Reveal from "@/components/Reveal";
+import TrustStrip from "@/components/TrustStrip";
+import FaqSection from "@/components/FaqSection";
 
 export default function Home() {
   return (
@@ -21,6 +23,7 @@ export default function Home() {
 
       <Navbar />
       <Hero />
+      <TrustStrip />
       <Rooms />
 
       <section className="relative overflow-hidden bg-forest-950 py-20 sm:py-28">
@@ -42,6 +45,7 @@ export default function Home() {
       <Reveal as="section">
         <Location />
       </Reveal>
+      <FaqSection />
       <Contact />
       <Footer />
       <BackToTop />

@@ -1,5 +1,7 @@
 "use client";
 
+import Reveal from "@/components/Reveal";
+
 const ADDRESS = "No 10 Chief Chung Street, Aleto Eleme, Rivers State, Nigeria";
 // Approximate coordinates for Aleto, Eleme, Rivers State.
 const LAT = 4.8185;
@@ -19,7 +21,7 @@ export default function Location() {
   return (
     <section id="location" className="bg-[#faf8f3] py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-6">
-        <div className="mb-12 max-w-2xl">
+        <Reveal className="mb-12 max-w-2xl">
           <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-600">
             Find Us
           </p>
@@ -30,11 +32,11 @@ export default function Location() {
             Easy to reach from Port Harcourt’s business districts and the
             Eleme–Onne axis — ideal for both business and leisure stays.
           </p>
-        </div>
+        </Reveal>
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:items-stretch">
           {/* Real map embed */}
-          <div className="relative overflow-hidden rounded-2xl border border-forest-900/10 bg-white shadow-[0_10px_40px_rgba(27,36,32,0.08)]">
+          <Reveal variant="left" className="relative overflow-hidden rounded-2xl border border-forest-900/10 bg-white shadow-[0_10px_40px_rgba(27,36,32,0.08)]">
             <iframe
               title="Map showing the location of Kelvina Hotel"
               src={MAP_SRC}
@@ -50,10 +52,10 @@ export default function Location() {
             >
               View larger map
             </a>
-          </div>
+          </Reveal>
 
           {/* Info */}
-          <div className="flex flex-col gap-6">
+          <Reveal variant="right" delay={120} className="flex flex-col gap-6">
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {highlights.map((h) => (
                 <li
@@ -97,7 +99,7 @@ export default function Location() {
                 </a>
               </div>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>

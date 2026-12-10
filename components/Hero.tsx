@@ -32,7 +32,7 @@ export default function Hero() {
             setSrc("https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1600&q=80&auto=format&fit=crop");
           }
         }}
-        className="object-cover object-center"
+        className="ken-burns object-cover object-center"
       />
 
       {/* Scrim for legibility — single directional gradient, no double-stack */}
@@ -44,21 +44,21 @@ export default function Hero() {
           ready ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
         }`}
       >
-        <p className="text-gold-300 text-[11px] font-medium tracking-[0.28em] uppercase mb-5">
+        <p className="hero-rise text-gold-300 text-[11px] font-medium tracking-[0.28em] uppercase mb-5" style={{ "--rise-delay": "0ms" } as React.CSSProperties}>
           Aleto, Port Harcourt · Rivers State
         </p>
 
-        <h1 className="font-display text-white font-medium leading-[1.08] tracking-tight text-[clamp(2.2rem,4.6vw,3.6rem)] max-w-2xl">
+        <h1 className="hero-rise font-display text-white font-medium leading-[1.08] tracking-tight text-[clamp(2.2rem,4.6vw,3.6rem)] max-w-2xl" style={{ "--rise-delay": "120ms" } as React.CSSProperties}>
           A calm, comfortable stay in the heart of Port Harcourt.
         </h1>
 
-        <p className="mt-5 max-w-lg text-white/80 text-base sm:text-lg font-light leading-relaxed">
+        <p className="hero-rise mt-5 max-w-lg text-white/80 text-base sm:text-lg font-light leading-relaxed" style={{ "--rise-delay": "240ms" } as React.CSSProperties}>
           Modern rooms, 24/7 power and warm hospitality. Book direct for the
           best rate, with no booking fees.
         </p>
 
         {/* One primary CTA + one quiet secondary */}
-        <div className="mt-9 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="hero-rise mt-9 flex flex-col sm:flex-row sm:items-center gap-3" style={{ "--rise-delay": "360ms" } as React.CSSProperties}>
           <a
             href="#booking-search"
             className="btn-gold inline-flex items-center justify-center rounded-full px-8 py-3.5 text-sm font-semibold tracking-wide"

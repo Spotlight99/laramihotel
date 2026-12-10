@@ -2,11 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Lato:wght@300;400;700&display=swap');
+/* Fonts are loaded self-hosted via next/font in app/layout.tsx (better CLS + speed). */
 
 :root {
-  --font-playfair: 'Playfair Display', Georgia, serif;
-  --font-lato: 'Lato', system-ui, sans-serif;
   --ink: #1b2420;
   --paper: #faf8f3;
   --gold: #b8871f;
@@ -38,16 +36,30 @@ body {
   border-radius: 4px;
 }
 
-/* Primary CTA — solid, calm, no animated gradient */
+/* Primary CTA — solid gold with a soft sheen sweep on hover (2026 standard:
+   one restrained shine, no animated rainbow gradient) */
 .btn-gold {
+  position: relative;
+  overflow: hidden;
   background: var(--gold);
   color: #fff;
   transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.btn-gold::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -80%;
+  width: 55%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.7s ease;
+  pointer-events: none;
 }
 .btn-gold:hover {
   background: var(--gold-strong);
   box-shadow: 0 10px 28px rgba(154, 111, 20, 0.28);
 }
+.btn-gold:hover::after { left: 130%; }
 .btn-gold:active {
   transform: translateY(1px);
 }
@@ -71,17 +83,75 @@ body {
   transform: scale(1.04);
 }
 
-/* Scroll reveal: opacity + small rise, runs once (Reveal component) */
-.reveal {
+/* Scroll reveal: opacity + small rise, runs once (Reveal component).
+   Hidden state only applies once JS has armed it (see Reveal: it adds
+   `reveal-armed` before observing), so content is never stuck invisible
+   if scripts fail or IntersectionObserver is unavailable. */
+.reveal { transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); transition-delay: var(--reveal-delay, 0ms); }
+.reveal.reveal-armed:not(.is-visible) {
   opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+  transform: translateY(18px);
 }
-.reveal.is-visible {
-  opacity: 1;
-  transform: none;
+.reveal.reveal-left.reveal-armed:not(.is-visible) { transform: translateX(-22px); }
+.reveal.reveal-right.reveal-armed:not(.is-visible) { transform: translateX(22px); }
+.reveal.reveal-scale.reveal-armed:not(.is-visible) { transform: translateY(10px) scale(0.97); }
+
+/* Hero entrance — staggered cascade for the hero children (CSS only) */
+@keyframes heroRise {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
 }
+.hero-rise {
+  animation: heroRise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--rise-delay, 0ms);
+}
+
+/* Slow cinematic drift on the hero photo (Ken Burns). Transform-only, and
+   disabled under reduced-motion below. Never delays the LCP image itself. */
+@keyframes kenBurns {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.09); }
+}
+.ken-burns {
+  animation: kenBurns 26s ease-in-out infinite alternate;
+}
+
+/* Trust/amenity marquee — duplicated content, pauses on hover/focus */
+@keyframes marqueeScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 38s linear infinite;
+}
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track { animation-play-state: paused; }
+
+/* Animated link underline (scaleX, transform-origin left) */
+.link-underline { position: relative; }
+.link-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  height: 1.5px;
+  width: 100%;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.link-underline:hover::after,
+.link-underline:focus-visible::after { transform: scaleX(1); }
+
+/* Soft pulse for the "live availability" dot */
+@keyframes softPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.82); }
+}
+.soft-pulse { animation: softPulse 2.2s ease-in-out infinite; }
 
 /* Skeleton shimmer for loading states */
 @keyframes skeletonShimmer {
@@ -106,10 +176,17 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .reveal { opacity: 1; transform: none; transition: none; }
+  .reveal,
+  .reveal.reveal-armed:not(.is-visible) { opacity: 1; transform: none; transition: none; }
+  .hero-rise,
+  .ken-burns,
+  .marquee-track,
+  .soft-pulse { animation: none !important; }
+  .ken-burns { transform: none; }
+  .btn-gold::after { display: none; }
   .card-lift,
   .img-zoom img,
   .img-zoom { transition: none !important; }
   .skeleton { animation: none; }
-  * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
+  * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }

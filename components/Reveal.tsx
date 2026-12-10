@@ -1,57 +1,55 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
-/**
- * Fades + rises its children into view once, when scrolled near.
- * No-ops gracefully on the server and for users who prefer reduced motion
- * (the .reveal class already shows content when reduced motion is set).
- */
-export default function Reveal({
-  children,
-  className = "",
-  delay = 0,
-  as: Tag = "div",
-}: {
+type RevealVariant = "up" | "left" | "right" | "scale";
+
+interface RevealProps {
   children: ReactNode;
   className?: string;
+  /** Entrance direction. Default: gentle rise. */
+  variant?: RevealVariant;
+  /** Stagger delay in ms (capped in CSS by usage; keep ≤ 600). */
   delay?: number;
-  as?: "div" | "section" | "li" | "article";
-}) {
+  as?: "div" | "section" | "article" | "li";
+}
+
+/**
+ * One-shot scroll reveal (2026 standard: transform + opacity only).
+ * JS arms the hidden state only when IntersectionObserver exists and
+ * reduced-motion is off — so no-JS / failed-JS visitors always see content.
+ */
+export default function Reveal({ children, className = "", variant = "up", delay = 0, as = "div" }: RevealProps) {
   const ref = useRef<HTMLElement | null>(null);
-  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    if (typeof window === "undefined" || !("IntersectionObserver" in window)) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    if (typeof IntersectionObserver === "undefined") {
-      setVisible(true);
-      return;
-    }
-
+    el.classList.add("reveal-armed");
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) {
+        entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            setVisible(true);
-            observer.disconnect();
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
           }
-        }
+        });
       },
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.12 }
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
     );
-
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
+  const Tag = as as any;
+  const variantClass = variant === "up" ? "" : ` reveal-${variant}`;
+  const style = delay ? ({ "--reveal-delay": `${delay}ms` } as CSSProperties) : undefined;
+
   return (
-    <Tag
-      ref={ref as any}
-      className={`reveal ${visible ? "is-visible" : ""} ${className}`}
-      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
-    >
+    <Tag ref={ref} className={`reveal${variantClass} ${className}`.trim()} style={style}>
       {children}
     </Tag>
   );

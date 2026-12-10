@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Reveal from "@/components/Reveal";
 
 const WHATSAPP_NUMBER = "2348146800508";
 
@@ -38,7 +39,7 @@ export default function Contact() {
   return (
     <section id="contact" className="bg-[#faf8f3] py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-6">
-        <div className="mb-12 max-w-2xl">
+        <Reveal className="mb-12 max-w-2xl">
           <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-600">
             Contact
           </p>
@@ -49,11 +50,11 @@ export default function Contact() {
             Questions about a room, an event or a stay? Reach our reception team
             directly, or reserve online in a few steps.
           </p>
-        </div>
+        </Reveal>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
           {/* Contact channels */}
-          <div className="space-y-3 lg:col-span-3">
+          <Reveal variant="left" className="space-y-3 lg:col-span-3">
             {contactChannels.map((c) => (
               <a
                 key={c.label}
@@ -90,10 +91,10 @@ export default function Contact() {
                 <p className="mt-0.5 text-xs text-forest-500">Rivers State, Nigeria</p>
               </div>
             </div>
-          </div>
+          </Reveal>
 
           {/* Reserve online */}
-          <div className="lg:col-span-2">
+          <Reveal variant="right" delay={120} className="lg:col-span-2">
             <div className="flex h-full flex-col justify-between rounded-2xl bg-forest-950 p-8">
               <div>
                 <h3 className="mb-3 font-display text-2xl font-medium text-white">Ready to book?</h3>
@@ -119,7 +120,7 @@ export default function Contact() {
                 Book a room
               </Link>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>
