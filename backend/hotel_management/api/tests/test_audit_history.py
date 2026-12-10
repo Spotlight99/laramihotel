@@ -273,3 +273,28 @@ class ManagerAccountTests(TestCase):
             "/api/admin/account/", {"display_name": "  "}, format="json"
         )
         self.assertEqual(response.status_code, 400)
+
+
+class AdminRoomsQueryTests(TestCase):
+    """The admin rooms list serializes a nested Hotel per room; it must
+    select_related it (measured 3.4s live for 31 rooms otherwise)."""
+
+    def setUp(self):
+        self.client, _ = make_manager_client()
+
+    def test_admin_rooms_list_avoids_nplus1_hotel_queries(self):
+        hotel, _ = Hotel.objects.get_or_create(id=1, defaults={"name": "Kelvina Hotel"})
+        for i in range(6):
+            Room.objects.create(
+                hotel=hotel, room_number=f"Q{i}", room_type="Standard",
+                price_per_night=10000, capacity=2, status="AVAILABLE",
+            )
+        from django.test.utils import CaptureQueriesContext
+        from django.db import connection
+
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get("/api/admin/rooms/")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(len(response.data["results"]), 6)
+        # With select_related: ~2 queries (count + join). Without: 1 + 6.
+        self.assertLessEqual(len(ctx.captured_queries), 3)

@@ -29,7 +29,15 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
     Admin endpoints for room management.
     Requires Supabase authentication.
     """
-    queryset = Room.objects.all()
+    # RoomDetailSerializer nests the full Hotel on every room — without
+    # select_related that is one extra DB round-trip PER ROOM (31 rooms
+    # against remote Supabase = the measured ~3.5s admin rooms list).
+    queryset = Room.objects.select_related('hotel').only(
+        'id', 'hotel_id', 'room_number', 'room_type', 'price_per_night',
+        'half_day_price', 'short_rest_price', 'is_active', 'status',
+        'capacity', 'amenities', 'description', 'image_url',
+        'created_at', 'updated_at',
+    )
     serializer_class = RoomDetailSerializer
     authentication_classes = [SupabaseAuthentication]
     permission_classes = [IsAuthenticated, IsManager]
