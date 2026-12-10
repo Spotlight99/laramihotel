@@ -334,3 +334,22 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   .auth-view,
   .auth-panel-in { animation: none !important; }
 }
+
+/* Reservation results rail: sideways snap on small screens, native scroll.
+   Peek comes from the card width (86%); this only handles snap + hiding
+   the scrollbar — the peek itself is the affordance. */
+.reservation-rail {
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 8px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.reservation-rail::-webkit-scrollbar { display: none; }
+@media (min-width: 1024px) {
+  .reservation-rail { scroll-snap-type: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reservation-rail { scroll-snap-type: none; }
+}
