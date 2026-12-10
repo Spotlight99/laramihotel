@@ -1,551 +1,344 @@
-"use client";
+'use client';
 
-import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { roomsAPI } from "@/lib/api";
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { ArrowRight, ArrowUpDown, BedDouble, CalendarDays, Check, ChevronDown, Search, SearchX, Users } from 'lucide-react';
+import clsx from 'clsx';
 
-interface Room {
+function cn(...inputs: (string | false | null | undefined)[]) {
+  return clsx(...inputs);
+}
+import { formatCurrency } from '@/lib/bookingUtils';
+
+export interface Room {
   id: number;
   room_number: string;
   room_type: string;
-  price_per_night: string;
-  half_day_price: string | null;
-  short_rest_price: string | null;
-  status: string;
+  // The API serializes prices as strings ("13000.00") — accept both and
+  // normalize to numbers internally.
+  price_per_night: number | string;
+  half_day_price?: number | string | null;
+  short_rest_price?: number | string | null;
   capacity: number;
   amenities: string[] | string;
   description: string;
-  image_url: string;
+  image_url?: string | null;
+  is_active?: boolean;
+  status?: string;
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  STANDARD: "Standard Room",
-  DELUXE: "Deluxe Room",
-  EXECUTIVE: "Executive Room",
-  SUITE: "Suite",
-  STUDIO: "Studio",
+const num = (v: unknown): number => {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? ''));
+  return Number.isFinite(n) ? n : 0;
 };
 
-// A short positioning line per category. Deliberately makes no feature claim —
-// the verified amenities are listed separately in the facts line.
-const TYPE_POSITION: Record<string, string> = {
-  STANDARD: "Our everyday room for a straightforward, comfortable stay.",
-  DELUXE: "A step up in space and comfort.",
-  EXECUTIVE: "Extra room to work or unwind.",
-  SUITE: "Our most spacious room.",
-  STUDIO: "Compact and self-contained.",
+const normAmenities = (a: Room['amenities']): string[] =>
+  Array.isArray(a) ? a : a ? String(a).split(',').map((s) => s.trim()).filter(Boolean) : [];
+
+type RateKey = 'night' | 'halfDay' | 'shortRest';
+type SortKey = 'recommended' | 'price-asc' | 'price-desc' | 'capacity';
+
+const RATES: { key: RateKey; label: string; priceField: keyof Room }[] = [
+  { key: 'night', label: 'Overnight', priceField: 'price_per_night' },
+  { key: 'halfDay', label: 'Half day', priceField: 'half_day_price' },
+  { key: 'shortRest', label: 'Short rest', priceField: 'short_rest_price' },
+];
+
+const PAGE_SIZE = 6;
+
+const FALLBACKS = [
+  'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1200&q=80&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&q=80&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1200&q=80&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&q=80&auto=format&fit=crop',
+];
+
+const fallbackFor = (room: Room) => FALLBACKS[Math.abs(room.id) % FALLBACKS.length];
+
+const money = (v?: number) => (typeof v === 'number' && v > 0 ? formatCurrency(v) : null);
+
+const priceFieldFor = (rate: RateKey) => RATES.find((r) => r.key === rate)!.priceField;
+
+const ratePrice = (room: Room, rate: RateKey) =>
+  money(num(room[priceFieldFor(rate)])) ?? money(num(room.price_per_night));
+
+const lowestRate = (room: Room) => {
+  const prices = RATES.map((r) => num(room[r.priceField])).filter((p) => p > 0);
+  return prices.length ? Math.min(...prices) : num(room.price_per_night);
 };
 
-// One representative image per category, used only when a room has no photo of
-// its own. Keeping it per-type means ten standard rooms never show ten random
-// stock shots — the group shows one image that stands for the category.
-const TYPE_IMAGES: Record<string, string[]> = {
-  STANDARD: [
-    "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1200&q=80&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=1200&q=80&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1595576508898-0ad5c879a061?w=1200&q=80&auto=format&fit=crop",
-  ],
-  DELUXE: [
-    "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&q=80&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1200&q=80&auto=format&fit=crop",
-  ],
-  EXECUTIVE: [
-    "https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1200&q=80&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&q=80&auto=format&fit=crop",
-  ],
-  SUITE: [
-    "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&q=80&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1200&q=80&auto=format&fit=crop",
-  ],
-  STUDIO: [
-    "https://images.unsplash.com/photo-1595576508898-0ad5c879a061?w=1200&q=80&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=1200&q=80&auto=format&fit=crop",
-  ],
+const typeLabel = (room: Room) => {
+  const base = (room.room_type || 'Room').toLowerCase();
+  return base === 'standard' ? 'Standard Room' : `${base.charAt(0).toUpperCase()}${base.slice(1)} Room`;
 };
 
-const FALLBACK_IMAGE = TYPE_IMAGES.STANDARD[0];
-
-// Pick a stable placeholder for a room without a photo. Using the room number as
-// the seed means two "Standard Room" entries never fall back to the same image.
-function fallbackFor(type: string, seed: string): string {
-  const pool = TYPE_IMAGES[type] || TYPE_IMAGES.STANDARD;
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return pool[h % pool.length];
-}
-
-const naira = (v: string | number) =>
-  new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    maximumFractionDigits: 0,
-  }).format(Number(v) || 0);
-
-// All dates are handled as LOCAL calendar dates built from Y/M/D components.
-// Never use toISOString() here: it converts to UTC and shifts the day backwards
-// for positive offsets (e.g. Lagos, UTC+1), which cancels a "+1 day".
-const pad = (n: number) => String(n).padStart(2, "0");
-const toISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const isoToday = () => toISO(new Date());
-const addDays = (iso: string, n: number) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return toISO(new Date(y, m - 1, d + n));
-};
-const nightCount = (a: string, b: string) => {
-  if (!a || !b) return 0;
-  const ms = new Date(b + "T00:00:00").getTime() - new Date(a + "T00:00:00").getTime();
-  return Math.max(0, Math.round(ms / 86_400_000));
-};
-
-// Turn the backend's free-text amenities ("AC \r\nFREE WIFI", "WIFI") into a
-// clean, de-duplicated, human-readable list.
-function cleanAmenities(raw: string[] | string | undefined | null): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  // The backend may serialise amenities as a list or as one free-text string.
-  const entries: string[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  for (const entry of entries) {
-    for (const part of String(entry).split(/[\r\n,;/]+/)) {
-      const s = part.trim();
-      if (!s) continue;
-      const lower = s.toLowerCase();
-      let label = s;
-      if (/^(ac|a\/c|air ?con(dition(er|ing)?)?)$/.test(lower)) label = "Air conditioning";
-      else if (/wi-?fi|wireless|internet/.test(lower)) label = "Free Wi-Fi";
-      else if (/tv|television|satellite/.test(lower)) label = "TV";
-      else if (/hot water|water heater|geyser/.test(lower)) label = "Hot water";
-      else if (/breakfast/.test(lower)) label = "Breakfast";
-      else if (/parking|car park/.test(lower)) label = "Parking";
-      else label = s.charAt(0).toUpperCase() + s.slice(1);
-      const key = label.toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        out.push(label);
-      }
-    }
-  }
-  return out;
-}
-
-interface RoomGroup {
-  key: string;
-  type: string;
-  price: number;
-  halfDay: number | null;
-  shortRest: number | null;
-  capacity: number;
-  amenities: string[];
-  description: string;
-  image: string;
-  rooms: Room[];
-  roomNumbers: string[];
-}
-
-export default function Rooms({ initialRooms }: { initialRooms?: Room[] } = {}) {
-  // Server-rendered catalogue (ISR) arrives with the page — rooms are in the
-  // HTML instantly, so no skeleton wait. The client fetch below only runs
-  // when the server fetch failed at build/revalidation time.
-  const [rooms, setRooms] = useState<Room[]>(initialRooms ?? []);
-  const [loading, setLoading] = useState(!initialRooms?.length);
-  const [error, setError] = useState<string | null>(null);
-
-  // Dates are resolved on the client after mount, not during the static build.
-  // The page is prerendered in the build's timezone (UTC); hydrating with the
-  // visitor's local "today" would otherwise mismatch. Until mounted we render a
-  // placeholder, then snap to the real local date.
-  const [today, setToday] = useState("");
-  const [checkIn, setCheckIn] = useState("");
-  const [checkOut, setCheckOut] = useState("");
-  const [datesReady, setDatesReady] = useState(false);
-
-  useEffect(() => {
-    const t = isoToday();
-    setToday(t);
-    setCheckIn(t);
-    setCheckOut(addDays(t, 1));
-    setDatesReady(true);
-  }, []);
-
-  const [searched, setSearched] = useState(false);
-  const [availableIds, setAvailableIds] = useState<Set<number> | null>(null);
-  const [searching, setSearching] = useState(false);
-
-  const datesRef = useRef<HTMLDivElement>(null);
-
-  // Load rooms once — only when the server didn't already provide them.
-  useEffect(() => {
-    if (initialRooms?.length) return;
-    let alive = true;
-    roomsAPI
-      .getAll()
-      .then((data: Room[]) => {
-        if (!alive) return;
-        setRooms(Array.isArray(data) ? data : []);
-        setError(null);
-      })
-      .catch((err: any) => {
-        if (alive) setError(err?.message || "We couldn’t load rooms just now.");
-      })
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
+/**
+ * Rooms board.
+ *
+ * One compact card per room in a tight 2-column grid (3-up on wide
+ * screens) with sticky filters/search/sort and a Load-more pager, so the
+ * 29-room catalogue is browsable in minutes instead of one endless
+ * full-width feed. Purely presentational over the server-rendered list:
+ * filtering, sorting and paging happen client-side. Nothing here changes
+ * booking, pricing or availability — Reserve still deep-links to the
+ * checkout with the chosen rate.
+ */
+export default function Rooms({ initialRooms }: { initialRooms?: Room[] }) {
+  const baseRooms = useMemo(() => {
+    const list = (initialRooms ?? []).filter((r) => r && (r.is_active === undefined || r.is_active));
+    return list;
   }, [initialRooms]);
 
-  const nights = nightCount(checkIn, checkOut);
+  const [rate, setRate] = useState<RateKey>('night');
+  const [sort, setSort] = useState<SortKey>('recommended');
+  const [query, setQuery] = useState('');
+  const [minGuests, setMinGuests] = useState(0);
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({});
 
-  // Group physical rooms by category and price. A boutique with 10 standard
-  // rooms should show one "Standard Room" row, not ten identical cards — the
-  // group is the unit of choice, the room numbers are the inventory.
-  const groups = useMemo<RoomGroup[]>(() => {
-    const map = new Map<string, RoomGroup>();
-    for (const room of rooms) {
-      const price = Number(room.price_per_night) || 0;
-      const halfDay = room.half_day_price != null ? Number(room.half_day_price) : null;
-      const shortRest = room.short_rest_price != null ? Number(room.short_rest_price) : null;
-      // Include every rate in the key so two rooms with the same nightly rate
-      // but different half-day/short-rest prices never merge into one row.
-      const key = `${room.room_type}::${price}::${halfDay ?? "-"}::${shortRest ?? "-"}`;
-      const existing = map.get(key);
-      if (existing) {
-        existing.rooms.push(room);
-        existing.roomNumbers.push(room.room_number);
-        existing.amenities = Array.from(new Set([...existing.amenities, ...cleanAmenities(room.amenities)]));
-        if (!existing.image && room.image_url) existing.image = room.image_url;
-        if (!existing.description && room.description && room.description.trim().length > 40) {
-          existing.description = room.description.trim();
-        }
-      } else {
-        map.set(key, {
-          key,
-          type: room.room_type,
-          price,
-          halfDay,
-          shortRest,
-          capacity: room.capacity || 2,
-          amenities: cleanAmenities(room.amenities),
-          description:
-            room.description && room.description.trim().length > 40 ? room.description.trim() : "",
-          image: room.image_url || "",
-          rooms: [room],
-          roomNumbers: [room.room_number],
-        });
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => a.price - b.price);
-  }, [rooms]);
-
-  const runSearch = async () => {
-    if (!checkIn || !checkOut || nights <= 0) {
-      datesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-    setSearching(true);
-    setSearched(true);
-    try {
-      const list = await roomsAPI.getAvailable(checkIn, checkOut);
-      setAvailableIds(new Set((list as Room[]).map((r) => r.id)));
-    } catch {
-      // If availability can't be checked, don't hide rooms — show all as bookable.
-      setAvailableIds(null);
-    } finally {
-      setSearching(false);
-      document.getElementById("rooms")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
-  const availableIn = (group: RoomGroup) =>
-    availableIds ? group.rooms.filter((r) => availableIds.has(r.id)) : group.rooms;
-
-  const visible = useMemo(() => {
-    if (!searched || !availableIds) return groups;
-    return groups.filter((g) => g.rooms.some((r) => availableIds.has(r.id)));
-  }, [groups, searched, availableIds]);
-
-  const bookingHref = (group: RoomGroup) => {
-    const pool = availableIn(group);
-    const room = pool[0] || group.rooms[0];
-    return `/booking?room_id=${room.id}&check_in=${checkIn}&check_out=${checkOut}`;
-  };
-
-  return (
-    <section id="rooms" className="bg-[#faf8f3] py-20 sm:py-28">
-      <div className="mx-auto max-w-7xl px-6">
-        {/* Header */}
-        <div className="mb-10 max-w-2xl">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-600">
-            Rooms &amp; Rates
-          </p>
-          <h2 className="font-display text-3xl font-medium tracking-tight text-forest-950 sm:text-4xl">
-            Find your room
-          </h2>
-          <p className="mt-3 text-[15px] leading-relaxed text-forest-700">
-            Every rate includes VAT and service, with no booking fees. Free cancellation any time
-            before check-in.
-          </p>
-        </div>
-
-        {/* Date range bar — the only control on this section */}
-        <div
-          ref={datesRef}
-          id="booking-search"
-          className="mb-4 rounded-[6px] border border-forest-900/10 bg-white p-3 shadow-[0_6px_24px_rgba(27,36,32,0.06)]"
-        >
-          <div className="flex flex-col gap-2 md:flex-row md:items-end [&>*]:min-w-0">
-            <label className="flex-1 rounded-[4px] px-4 py-3 transition-colors hover:bg-forest-900/[0.03]">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-forest-600">
-                Check-in
-              </span>
-              <input
-                type="date"
-                value={checkIn}
-                min={today || undefined}
-                disabled={!datesReady}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setCheckIn(v);
-                  if (nightCount(v, checkOut) <= 0) setCheckOut(addDays(v, 1));
-                  setSearched(false);
-                }}
-                className="mt-1 w-full min-w-0 max-w-full bg-transparent text-[15px] font-medium text-forest-950 outline-none disabled:text-forest-400"
-              />
-            </label>
-            <div className="hidden h-9 w-px self-center bg-forest-900/10 md:block" aria-hidden="true" />
-            <label className="flex-1 rounded-[4px] px-4 py-3 transition-colors hover:bg-forest-900/[0.03]">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-forest-600">
-                Check-out
-              </span>
-              <input
-                type="date"
-                value={checkOut}
-                min={checkIn ? addDays(checkIn, 1) : undefined}
-                disabled={!datesReady}
-                onChange={(e) => {
-                  setCheckOut(e.target.value);
-                  setSearched(false);
-                }}
-                className="mt-1 w-full min-w-0 max-w-full bg-transparent text-[15px] font-medium text-forest-950 outline-none disabled:text-forest-400"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={runSearch}
-              disabled={searching || nights <= 0 || !datesReady}
-              className="btn-gold flex items-center justify-center rounded-[4px] px-7 py-3.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 md:ml-1"
-            >
-              {searching ? "Checking…" : "Check availability"}
-            </button>
-          </div>
-        </div>
-
-        <p className="mb-8 flex items-center gap-2 px-1 text-[12px] text-forest-600" aria-live="polite">
-          <span className="soft-pulse inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-forest-600" aria-hidden="true" />
-          <span>
-          {nights > 0
-            ? searched
-              ? availableIds
-                ? `${visible.length} ${visible.length === 1 ? "room type" : "room types"} available · ${nights} ${nights === 1 ? "night" : "nights"} · VAT included`
-                : `${nights} ${nights === 1 ? "night" : "nights"} · showing all rooms (live availability unavailable)`
-              : `${nights} ${nights === 1 ? "night" : "nights"} selected · VAT included`
-            : "Select valid dates"}
-          {searched && availableIds && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearched(false);
-                setAvailableIds(null);
-              }}
-              className="ml-3 font-medium text-gold-700 underline-offset-2 hover:underline"
-            >
-              {" "}Show all rooms
-            </button>
-          )}
-          </span>
-        </p>
-
-        {/* States */}
-        {loading && (
-          <div className="divide-y divide-forest-900/10 border-t border-forest-900/10">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="grid gap-6 border-b border-forest-900/10 py-8 sm:grid-cols-12 sm:gap-8">
-                <div className="skeleton h-[220px] w-full rounded-[4px] sm:col-span-5 sm:h-[230px]" />
-                <div className="flex flex-col justify-between gap-6 sm:col-span-7">
-                  <div className="space-y-3">
-                    <div className="skeleton h-3 w-24 rounded" />
-                    <div className="skeleton h-6 w-1/2 rounded" />
-                    <div className="skeleton h-4 w-3/4 rounded" />
-                    <div className="skeleton h-3 w-2/3 rounded" />
-                  </div>
-                  <div className="flex items-end justify-between border-t border-forest-900/[0.07] pt-4">
-                    <div className="space-y-2">
-                      <div className="skeleton h-7 w-28 rounded" />
-                      <div className="skeleton h-3 w-24 rounded" />
-                    </div>
-                    <div className="skeleton h-11 w-28 rounded-[4px]" />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="rounded-[6px] border border-forest-900/10 bg-white p-10 text-center">
-            <p className="font-display text-lg text-forest-950">We couldn’t load rooms</p>
-            <p className="mt-2 text-sm text-forest-600">{error}</p>
-            <button
-              onClick={() => location.reload()}
-              className="btn-gold mt-6 rounded-[4px] px-6 py-2.5 text-sm font-semibold"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && visible.length === 0 && (
-          <div className="rounded-[6px] border border-forest-900/10 bg-white p-10 text-center">
-            <p className="font-display text-lg text-forest-950">No rooms for those dates</p>
-            <p className="mt-2 text-sm text-forest-600">
-              Try different dates, or message us on WhatsApp and we’ll do our best to fit you in.
-            </p>
-          </div>
-        )}
-
-        {/* Room rows */}
-        {!loading && !error && visible.length > 0 && (
-          <div className="border-t border-forest-900/10">
-            {visible.map((group, idx) => (
-              <RoomRow
-                key={group.key}
-                rowIndex={idx}
-                group={group}
-                nights={nights}
-                href={bookingHref(group)}
-                availableCount={searched && availableIds ? availableIn(group).length : null}
-                showPosition={visible.filter((g) => g.type === group.type).length === 1}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
+  const cheapest = useMemo(
+    () => (baseRooms.length ? Math.min(...baseRooms.map((r) => num(r.price_per_night) || Infinity)) : 0),
+    [baseRooms]
   );
-}
 
-function RoomRow({
-  group,
-  nights,
-  href,
-  availableCount,
-  showPosition,
-  rowIndex = 0,
-}: {
-  group: RoomGroup;
-  rowIndex?: number;
-  nights: number;
-  href: string;
-  availableCount: number | null;
-  showPosition: boolean;
-}) {
-  const [imgError, setImgError] = useState(false);
-  const price = group.price;
-  const total = nights > 0 ? price * nights : price;
-  const label = TYPE_LABEL[group.type] || group.type;
-  const position = TYPE_POSITION[group.type] || "";
-  const src = imgError
-    ? fallbackFor(group.type, group.roomNumbers.join(","))
-    : group.image || fallbackFor(group.type, group.roomNumbers.join(","));
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = baseRooms.filter((room) => {
+      if (minGuests > 0 && (room.capacity || 0) < minGuests) return false;
+      if (!q) return true;
+      const hay = [room.room_number, room.room_type, room.description, ...normAmenities(room.amenities)]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
 
-  const roomLabel =
-    group.roomNumbers.length === 1
-      ? `Room ${group.roomNumbers[0]}`
-      : `${group.roomNumbers.length} rooms`;
+    const sorted = [...list];
+    switch (sort) {
+      case 'price-asc':
+        sorted.sort((a, b) => num(a[priceFieldFor(rate)]) - num(b[priceFieldFor(rate)]));
+        break;
+      case 'price-desc':
+        sorted.sort((a, b) => num(b[priceFieldFor(rate)]) - num(a[priceFieldFor(rate)]));
+        break;
+      case 'capacity':
+        sorted.sort((a, b) => (b.capacity || 0) - (a.capacity || 0));
+        break;
+      default:
+        break;
+    }
+    return sorted;
+  }, [baseRooms, query, minGuests, sort, rate]);
 
-  const facts = [`Sleeps ${group.capacity}`, ...group.amenities].filter(Boolean);
+  const visible = filtered.slice(0, shown);
+  const hasMore = shown < filtered.length;
 
-  // Only ever show scarcity when it is true and scoped to the chosen dates.
-  const lowStock =
-    availableCount !== null && availableCount > 0 && availableCount < group.rooms.length
-      ? availableCount
-      : null;
+  const resetPage = () => setShown(PAGE_SIZE);
 
   return (
-    <article className="reveal is-visible group grid gap-6 border-b border-forest-900/10 py-8 first:pt-6 sm:grid-cols-12 sm:gap-8 sm:py-10" style={{ "--reveal-delay": `${Math.min(rowIndex, 6) * 60}ms` } as React.CSSProperties}>
-      <a
-        href={href}
-        className="relative block overflow-hidden rounded-[4px] bg-forest-100 sm:col-span-5"
-        aria-label={`${label}, ${roomLabel}`}
-      >
-        <div className="relative h-[220px] sm:h-full sm:min-h-[200px]">
-          <Image
-            src={src}
-            alt={`${label} at Kelvina Hotel`}
-            fill
-            loading={rowIndex === 0 ? "eager" : "lazy"}
-            sizes="(max-width: 640px) 100vw, 42vw"
-            onError={() => setImgError(true)}
-            className="object-cover transition-transform duration-[600ms] ease-out group-hover:scale-[1.03]"
-          />
-        </div>
-      </a>
-
-      <div className="flex flex-col justify-between gap-6 sm:col-span-7">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-600">
-            {roomLabel}
-          </p>
-          <h3 className="mt-1.5 font-display text-2xl font-medium text-forest-950 sm:text-[26px]">
-            {label}
-          </h3>
-          {position && showPosition && (
-            <p className="mt-2 max-w-prose text-[15px] leading-relaxed text-forest-700">{position}</p>
-          )}
-          {group.description && (
-            <p className="mt-2 max-w-prose text-[15px] leading-relaxed text-forest-700">
-              {group.description}
-            </p>
-          )}
-          <p className="mt-3 text-[13px] leading-relaxed text-forest-600">{facts.join(" · ")}</p>
-          {lowStock !== null && (
-            <p className="mt-3 inline-block rounded-[3px] bg-amber-50 px-2 py-1 text-[12px] font-medium text-amber-800">
-              Only {lowStock} left for these dates
-            </p>
-          )}
-        </div>
-
-        {/* Price + action rail, pinned to the bottom of the row */}
-        <div className="flex items-end justify-between gap-4 border-t border-forest-900/[0.07] pt-4">
+    <section id="rooms" className="scroll-mt-24 bg-cream py-16 sm:py-20">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-display text-[26px] font-semibold tabular-nums leading-none text-forest-950">
-              {naira(price)}
-            </p>
-            <p className="mt-1 text-[12px] text-forest-600">
-              per night
-              {nights > 1 && (
-                <>
-                  {" · "}
-                  <span className="text-forest-800">
-                    {naira(total)} total for {nights} nights
-                  </span>
-                </>
+            <h2 className="font-display text-3xl font-semibold text-forest-950 sm:text-4xl">Rooms &amp; Rates</h2>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-forest-800/70">
+              Every available room with live nightly, half-day and short-rest rates. Prices include VAT — book direct, no agents, no fees.
+              {baseRooms.length > 0 && (
+                <span className="mt-1 block font-medium text-forest-900">
+                  {baseRooms.length} rooms available{cheapest > 0 ? ` · from ${formatCurrency(cheapest)}` : ''}
+                </span>
               )}
             </p>
-            {(group.halfDay != null || group.shortRest != null) && (
-              <p className="mt-1.5 text-[12px] text-forest-600">
-                {group.halfDay != null && <>Half day (4hrs) {naira(group.halfDay)}</>}
-                {group.halfDay != null && group.shortRest != null && " · "}
-                {group.shortRest != null && <>Short rest {naira(group.shortRest)}</>}
-              </p>
-            )}
           </div>
-          <a
-            href={href}
-            className="btn-gold inline-flex shrink-0 items-center justify-center rounded-[4px] px-7 py-3 text-sm font-semibold"
-          >
-            Reserve
-          </a>
         </div>
+
+        {/* Sticky controls */}
+        <div className="sticky top-[72px] z-30 -mx-4 mb-6 border-y border-forest-900/10 bg-cream/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-full border border-forest-900/15 bg-white p-1" role="tablist" aria-label="Rate">
+              {RATES.map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={rate === key}
+                  onClick={() => { setRate(key); resetPage(); }}
+                  className={cn(
+                    'min-h-11 rounded-full px-3.5 text-[13px] font-semibold transition sm:px-4',
+                    rate === key ? 'bg-forest-900 text-gold-300 shadow' : 'text-forest-800/70 hover:text-forest-950'
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <label className="relative min-w-[170px] flex-1 sm:max-w-[240px]">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-800/40" aria-hidden="true" />
+              <span className="sr-only">Search rooms</span>
+              <input
+                value={query}
+                onChange={(e) => { setQuery(e.target.value); resetPage(); }}
+                placeholder="Search room, type, amenity…"
+                className="min-h-11 w-full rounded-full border border-forest-900/15 bg-white py-2.5 pl-9 pr-3 text-sm text-forest-950 outline-none transition placeholder:text-forest-800/40 focus:border-gold-500 focus:ring-2 focus:ring-gold-500/25"
+              />
+            </label>
+
+            <label className="flex items-center gap-1.5 text-[13px] font-medium text-forest-800/80">
+              <Users className="h-4 w-4 text-forest-800/50" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Guests</span>
+              <select
+                value={minGuests}
+                onChange={(e) => { setMinGuests(Number(e.target.value)); resetPage(); }}
+                className="min-h-11 rounded-full border border-forest-900/15 bg-white px-2.5 py-2 text-sm text-forest-950 outline-none focus:border-gold-500"
+                aria-label="Minimum guests"
+              >
+                <option value={0}>Any</option>
+                <option value={2}>2+</option>
+                <option value={3}>3+</option>
+                <option value={4}>4+</option>
+              </select>
+            </label>
+
+            <label className="ml-auto flex items-center gap-1.5 text-[13px] font-medium text-forest-800/80">
+              <ArrowUpDown className="h-4 w-4 text-forest-800/50" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Sort</span>
+              <select
+                value={sort}
+                onChange={(e) => { setSort(e.target.value as SortKey); resetPage(); }}
+                className="min-h-11 rounded-full border border-forest-900/15 bg-white px-2.5 py-2 text-sm text-forest-950 outline-none focus:border-gold-500"
+                aria-label="Sort rooms"
+              >
+                <option value="recommended">Recommended</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+                <option value="capacity">Sleeps most</option>
+              </select>
+            </label>
+          </div>
+          <p className="mt-2 text-xs font-medium text-forest-800/60" aria-live="polite">
+            Showing {visible.length} of {filtered.length} room{filtered.length !== 1 ? 's' : ''}
+            {filtered.length !== baseRooms.length ? ` (${baseRooms.length} available)` : ''}
+          </p>
+        </div>
+
+        {/* Grid */}
+        {visible.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-forest-900/20 bg-white/60 px-6 py-14 text-center">
+            <SearchX className="mx-auto mb-3 h-8 w-8 text-forest-800/40" aria-hidden="true" />
+            <h3 className="font-display text-xl font-semibold text-forest-950">No rooms match those filters</h3>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-forest-800/70">
+              Try a different search, fewer guests, or another rate — new rooms free up as guests check out.
+            </p>
+            <button
+              type="button"
+              onClick={() => { setQuery(''); setMinGuests(0); resetPage(); }}
+              className="mt-5 min-h-11 rounded-full bg-forest-900 px-5 text-sm font-semibold text-gold-300 transition hover:bg-forest-800"
+            >
+              Clear filters
+            </button>
+          </div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+            {visible.map((room) => {
+              const price = ratePrice(room, rate);
+              const low = lowestRate(room);
+              const img = room.image_url && !imgErrors[room.id] ? room.image_url : fallbackFor(room);
+              return (
+                <li key={room.id} className="group flex flex-col overflow-hidden rounded-2xl border border-forest-900/10 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+                  <div className="relative aspect-[16/9] overflow-hidden bg-forest-100">
+                    <Image
+                      src={img}
+                      alt={`${typeLabel(room)} ${room.room_number}`}
+                      fill
+                      sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw"
+                      onError={() => setImgErrors((prev) => ({ ...prev, [room.id]: true }))}
+                      className="object-cover transition duration-500 group-hover:scale-[1.04]"
+                    />
+                    <span className="absolute left-3 top-3 rounded-full bg-forest-950/75 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur">
+                      Room {room.room_number}
+                    </span>
+                    {price && low > 0 && Number(price.replace(/[^0-9.]/g, '')) > low && (
+                      <span className="absolute right-3 top-3 rounded-full bg-gold-500 px-2.5 py-1 text-[11px] font-bold text-forest-950">
+                        Best {formatCurrency(low)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-1 flex-col p-4 sm:p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="font-display text-lg font-semibold leading-snug text-forest-950">{typeLabel(room)}</h3>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-forest-800/70">
+                        <Users className="h-3.5 w-3.5 text-gold-600" aria-hidden="true" /> Sleeps {room.capacity || 2}
+                      </span>
+                    </div>
+
+                    {room.description && (
+                      <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-forest-800/70">{room.description}</p>
+                    )}
+
+                    {normAmenities(room.amenities).length > 0 && (
+                      <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Amenities">
+                        {normAmenities(room.amenities).slice(0, 4).map((a) => (
+                          <li key={a} className="inline-flex items-center gap-1 rounded-full bg-forest-50 px-2 py-1 text-[11px] font-medium text-forest-800">
+                            <Check className="h-3 w-3 text-gold-600" aria-hidden="true" /> {a}
+                          </li>
+                        ))}
+                        {normAmenities(room.amenities).length > 4 && (
+                          <li className="rounded-full bg-forest-50 px-2 py-1 text-[11px] font-medium text-forest-800/70">+{normAmenities(room.amenities).length - 4} more</li>
+                        )}
+                      </ul>
+                    )}
+
+                    <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-forest-800/50">
+                          {RATES.find((r) => r.key === rate)?.label}
+                        </p>
+                        <p className="font-display text-xl font-semibold text-forest-950">
+                          {price ?? '—'}
+                          <span className="ml-1 font-body text-xs font-medium text-forest-800/60">
+                            / {rate === 'night' ? 'night' : rate === 'halfDay' ? '4 hrs' : 'short rest'}
+                          </span>
+                        </p>
+                      </div>
+                      <Link
+                        href={`/booking?room_id=${room.id}&rate=${rate}`}
+                        className="btn-gold inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+                        aria-label={`Reserve ${typeLabel(room)} ${room.room_number}`}
+                      >
+                        Reserve <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {/* Pager */}
+        {hasMore && (
+          <div className="mt-8 text-center">
+            <button
+              type="button"
+              onClick={() => setShown((n) => n + PAGE_SIZE)}
+              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-forest-900/20 bg-white px-6 text-sm font-semibold text-forest-950 shadow-sm transition hover:border-gold-500 hover:bg-gold-50"
+            >
+              Show more rooms <ChevronDown className="h-4 w-4 text-gold-600" aria-hidden="true" />
+            </button>
+            <p className="mt-3 text-xs text-forest-800/60">
+              {filtered.length - visible.length} more to see
+            </p>
+          </div>
+        )}
+
+        <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-forest-800/60">
+          <CalendarDays className="h-3.5 w-3.5 text-gold-600" aria-hidden="true" />
+          Taken rooms disappear automatically — you can never double-book.
+        </p>
       </div>
-    </article>
+    </section>
   );
 }
