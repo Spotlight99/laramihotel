@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import clsx from 'clsx';
 import { adminAPI, type AuditEntry } from '@/lib/admin-api';
-import { PageHeader, Spinner, ErrorNote } from '@/components/admin/ui';
+import { PageHeader, TableSkeleton, ErrorNote } from '@/components/admin/ui';
 import ActivityRow from '@/components/admin/ActivityRow';
 
 const PAGE_SIZE = 25;
@@ -165,7 +165,7 @@ export default function ActivityHistoryPage() {
 
       <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
         {loading ? (
-          <Spinner label="Loading history…" />
+          <TableSkeleton label="Loading history" />
         ) : entries.length === 0 ? (
           <p className="py-10 text-center text-sm text-slate-400">
             No changes recorded for this view yet. New bookings, payments,

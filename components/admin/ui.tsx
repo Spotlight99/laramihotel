@@ -156,6 +156,105 @@ export function Spinner({ label = 'Loading…' }: { label?: string }) {
   );
 }
 
+// ─── Skeleton loaders ─────────────────────────────────────────────────────────
+// Full-page loading states that mirror the real layout (no more bare
+// spinners). `animate-pulse` blocks with the same shapes the loaded page
+// will have, so the page doesn't jump when data arrives.
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden="true" className={clsx('animate-pulse rounded-lg bg-slate-200/80', className)} />;
+}
+
+function SkeletonCard({ className }: { className?: string }) {
+  return (
+    <div className={clsx('rounded-2xl border border-slate-100 bg-white p-5 shadow-sm', className)}>
+      <Skeleton className="h-3 w-24" />
+      <Skeleton className="mt-3 h-8 w-32" />
+      <Skeleton className="mt-2 h-3 w-40" />
+    </div>
+  );
+}
+
+/** Dashboard: KPI cards + panels outline. */
+export function DashboardSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-5" role="status" aria-label="Loading dashboard">
+      <div className="flex items-end justify-between">
+        <div>
+          <Skeleton className="h-7 w-44" />
+          <Skeleton className="mt-2 h-4 w-56" />
+        </div>
+        <Skeleton className="h-4 w-24" />
+      </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-2">
+          <Skeleton className="h-4 w-36" />
+          <div className="mt-4 space-y-3">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Skeleton className="h-9 w-9 rounded-full" />
+                <div className="flex-1"><Skeleton className="h-3.5 w-2/3" /><Skeleton className="mt-1.5 h-3 w-1/3" /></div>
+                <Skeleton className="h-5 w-20 rounded-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+          <Skeleton className="h-4 w-28" />
+          <div className="mt-4 space-y-3">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Table-shaped pages (Bookings / Rooms / History list). */
+export function TableSkeleton({ rows = 6, label = 'Loading' }: { rows?: number; label?: string }) {
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm" role="status" aria-label={label}>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Skeleton className="h-8 w-28 rounded-full" /><Skeleton className="h-8 w-28 rounded-full" /><Skeleton className="h-8 w-28 rounded-full" />
+      </div>
+      <div className="space-y-3">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4">
+            <Skeleton className="h-4 w-14" />
+            <Skeleton className="h-9 w-9 rounded-full" />
+            <div className="flex-1"><Skeleton className="h-3.5 w-40" /><Skeleton className="mt-1.5 h-3 w-24" /></div>
+            <Skeleton className="hidden h-4 w-24 md:block" />
+            <Skeleton className="hidden h-4 w-20 lg:block" />
+            <Skeleton className="h-6 w-24 rounded-full" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Single-column form page (Hotel Info / Account Settings). */
+export function FormSkeleton({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div className="mx-auto w-full max-w-xl space-y-5" role="status" aria-label={label}>
+      <div><Skeleton className="h-7 w-48" /><Skeleton className="mt-2 h-4 w-72" /></div>
+      <div className="space-y-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-11 w-11 rounded-full" />
+          <div><Skeleton className="h-4 w-36" /><Skeleton className="mt-1.5 h-3 w-48" /></div>
+        </div>
+        {[0, 1, 2].map((i) => (
+          <div key={i}><Skeleton className="h-3 w-28" /><Skeleton className="mt-2 h-10 w-full" /></div>
+        ))}
+        <Skeleton className="h-10 w-36" />
+      </div>
+    </div>
+  );
+}
+
 export function ErrorNote({ message }: { message: string }) {
   return (
     <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

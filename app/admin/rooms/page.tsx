@@ -19,7 +19,7 @@ import { compressImage } from '@/lib/imageUtils';
 import {
   RoomStatusBadge,
   PageHeader,
-  Spinner,
+  TableSkeleton,
   ErrorNote,
   EmptyState,
   naira,
@@ -212,7 +212,7 @@ export default function RoomsManagement() {
 
   const imageSrc = (room: Room) => room.image_url || null;
 
-  if (loading) return <Spinner label="Loading rooms…" />;
+  if (loading) return <TableSkeleton label="Loading rooms" />;
 
   return (
     <div className="space-y-5">

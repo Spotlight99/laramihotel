@@ -18,7 +18,7 @@ import {
   PaymentStatusBadge,
   ErrorNote,
   PageHeader,
-  Spinner,
+  TableSkeleton,
   EmptyState,
   naira,
   formatDate,
@@ -244,7 +244,7 @@ export default function BookingsManagement() {
       {/* Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
         {loading ? (
-          <Spinner label="Loading bookings…" />
+          <TableSkeleton label="Loading bookings" />
         ) : filtered.length === 0 ? (
           <EmptyState
             title="No bookings found"

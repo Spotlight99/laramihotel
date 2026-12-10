@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, UserRound } from 'lucide-react';
 import { adminAPI } from '@/lib/admin-api';
-import { PageHeader, Spinner, ErrorNote } from '@/components/admin/ui';
+import { PageHeader, FormSkeleton, ErrorNote } from '@/components/admin/ui';
 
 /**
  * Account Settings — for the signed-in manager only.
@@ -69,7 +69,7 @@ export default function AccountSettingsPage() {
     return (
       <div className="mx-auto w-full max-w-xl space-y-5">
         <PageHeader title="Account Settings" subtitle="Your manager profile — the name guests and colleagues see next to your changes." />
-        <Spinner label="Loading your account…" />
+        <FormSkeleton label="Loading your account" />
       </div>
     );
   }

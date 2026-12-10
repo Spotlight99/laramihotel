@@ -27,7 +27,7 @@ import {
 } from 'recharts';
 import { adminAPI, type AuditEntry } from '@/lib/admin-api';
 import ActivityRow from '@/components/admin/ActivityRow';
-import { BookingStatusBadge, ErrorNote, Spinner, naira, formatDate, GOLD } from '@/components/admin/ui';
+import { BookingStatusBadge, DashboardSkeleton, ErrorNote, naira, formatDate, GOLD } from '@/components/admin/ui';
 import { localDateKey, parseDateOnly } from '@/lib/bookingUtils';
 
 interface Room {
@@ -231,7 +231,7 @@ export default function AdminDashboard() {
     [bookings]
   );
 
-  if (loading) return <Spinner label="Loading dashboard…" />;
+  if (loading) return <DashboardSkeleton />;
   if (error) return <ErrorNote message={error} />;
 
   return (

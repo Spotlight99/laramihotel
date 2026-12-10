@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { adminAPI } from '@/lib/admin-api';
-import { PageHeader, Spinner, ErrorNote } from '@/components/admin/ui';
+import { PageHeader, FormSkeleton, ErrorNote } from '@/components/admin/ui';
 
 interface HotelInfo {
   id?: number;
@@ -212,7 +212,7 @@ export default function HotelInfoPage() {
           subtitle="Manage your property's contact details and general information"
         />
         <div className="rounded-2xl border border-slate-100 bg-white shadow-sm">
-          <Spinner label="Loading hotel information…" />
+          <FormSkeleton label="Loading hotel information" />
         </div>
       </div>
     );
