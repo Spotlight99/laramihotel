@@ -10,8 +10,20 @@ import BackToTop from "@/components/BackToTop";
 import Reveal from "@/components/Reveal";
 import TrustStrip from "@/components/TrustStrip";
 import FaqSection from "@/components/FaqSection";
+import { fetchRoomsServer } from "@/lib/rooms-server";
 
-export default function Home() {
+// ISR: the homepage (with rooms baked in) is cached and revalidated every
+// 60s server-side, so visitors never wait on a client fetch — or on a
+// sleeping backend. A failed server fetch degrades to the client fetch.
+export const revalidate = 60;
+
+export default async function Home() {
+  let initialRooms: Awaited<ReturnType<typeof fetchRoomsServer>> = [];
+  try {
+    initialRooms = await fetchRoomsServer();
+  } catch {
+    initialRooms = [];
+  }
   return (
     <main className="relative">
       <a
@@ -24,7 +36,7 @@ export default function Home() {
       <Navbar />
       <Hero />
       <TrustStrip />
-      <Rooms />
+      <Rooms initialRooms={initialRooms} />
 
       <section className="relative overflow-hidden bg-forest-950 py-20 sm:py-28">
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">

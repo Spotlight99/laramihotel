@@ -148,9 +148,17 @@ export const roomsAPI = {
     const result: any[] = [];
     let pages = 0;
 
+    // Hard 30s ceiling: if the backend is asleep (free-tier cold start can
+    // exceed this on the very first hit), fail into the error state instead
+    // of leaving the rooms skeleton spinning forever.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30_000);
+
+    try {
     while (url && pages < 50) {
       const res = await makeRequest(url, {
         cache: 'no-store',
+        signal: controller.signal,
         headers: {
           'Accept': 'application/json'
         }
@@ -172,6 +180,9 @@ export const roomsAPI = {
     }
 
     return result;
+    } finally {
+      clearTimeout(timer);
+    }
   },
 
   getHotelInfo: async () => {

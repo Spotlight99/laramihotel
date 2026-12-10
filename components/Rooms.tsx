@@ -141,9 +141,12 @@ interface RoomGroup {
   roomNumbers: string[];
 }
 
-export default function Rooms() {
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function Rooms({ initialRooms }: { initialRooms?: Room[] } = {}) {
+  // Server-rendered catalogue (ISR) arrives with the page — rooms are in the
+  // HTML instantly, so no skeleton wait. The client fetch below only runs
+  // when the server fetch failed at build/revalidation time.
+  const [rooms, setRooms] = useState<Room[]>(initialRooms ?? []);
+  const [loading, setLoading] = useState(!initialRooms?.length);
   const [error, setError] = useState<string | null>(null);
 
   // Dates are resolved on the client after mount, not during the static build.
@@ -169,8 +172,9 @@ export default function Rooms() {
 
   const datesRef = useRef<HTMLDivElement>(null);
 
-  // Load rooms once
+  // Load rooms once — only when the server didn't already provide them.
   useEffect(() => {
+    if (initialRooms?.length) return;
     let alive = true;
     roomsAPI
       .getAll()
@@ -186,7 +190,7 @@ export default function Rooms() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [initialRooms]);
 
   const nights = nightCount(checkIn, checkOut);
 
