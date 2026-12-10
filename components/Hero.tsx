@@ -60,7 +60,7 @@ export default function Hero() {
         {/* One primary CTA + one quiet secondary */}
         <div className="hero-rise mt-9 flex flex-col sm:flex-row sm:items-center gap-3" style={{ "--rise-delay": "360ms" } as React.CSSProperties}>
           <a
-            href="#booking-search"
+            href="#rooms"
             className="btn-gold inline-flex items-center justify-center rounded-full px-8 py-3.5 text-sm font-semibold tracking-wide"
           >
             Check availability

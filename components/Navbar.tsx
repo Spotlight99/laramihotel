@@ -94,7 +94,7 @@ export default function Navbar() {
             </a>
           ))}
           <a
-            href={onHome ? "#booking-search" : "/#rooms"}
+            href="#rooms"
             className={`rounded-full px-5 py-2.5 text-[13px] font-semibold transition-colors ${
               solid ? "btn-gold" : "bg-white text-forest-950 hover:bg-white/90"
             }`}
@@ -155,7 +155,7 @@ export default function Navbar() {
               </a>
             ))}
             <a
-              href={onHome ? "#booking-search" : "/#rooms"}
+              href="#rooms"
               tabIndex={open ? undefined : -1}
               onClick={() => setOpen(false)}
               style={{ "--nav-delay": `${LINKS.length * 45}ms` } as CSSProperties}
