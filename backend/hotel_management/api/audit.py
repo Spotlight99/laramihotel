@@ -78,6 +78,17 @@ def record_audit(
             # Store the Supabase UUID (the Django username), matching
             # user_roles lookups — never the local integer pk.
             actor_user_id = supabase_user_id(actor)
+            # A JWT issued before the manager set their display name still
+            # carries email-only claims, so fall back to the stored
+            # Supabase profile name whenever we only have the email.
+            if actor_type == AuditLog.ACTOR_MANAGER and (
+                not resolved_name or resolved_name == resolved_email
+            ):
+                from .manager_profiles import get_manager_display_name
+
+                stored_name = get_manager_display_name(actor_user_id)
+                if stored_name:
+                    resolved_name = stored_name
         else:
             resolved_name = actor_name or ""
             resolved_email = actor_email or ""
