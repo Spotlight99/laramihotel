@@ -9,8 +9,16 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from .audit import record_audit
-from .manager_profiles import get_manager_display_name, set_manager_display_name
+from .manager_profiles import (
+    get_manager_display_name,
+    set_manager_display_name,
+    supabase_user_id,
+)
 from .permissions import user_display_name
 
 
@@ -20,10 +28,11 @@ class ManagerAccountView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        stored_name = get_manager_display_name(request.user.pk) or user_display_name(request.user)
+        supabase_id = supabase_user_id(request.user)
+        stored_name = get_manager_display_name(supabase_id) or user_display_name(request.user)
         return Response(
             {
-                "id": str(request.user.pk),
+                "id": supabase_id,
                 "email": request.user.email or "",
                 "display_name": stored_name,
                 "name": stored_name,
@@ -43,11 +52,12 @@ class ManagerAccountView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        old_name = get_manager_display_name(request.user.pk) or user_display_name(request.user)
+        supabase_id = supabase_user_id(request.user)
+        old_name = get_manager_display_name(supabase_id) or user_display_name(request.user)
         if new_name == old_name:
             return Response(
                 {
-                    "id": str(request.user.pk),
+                    "id": supabase_id,
                     "email": request.user.email or "",
                     "display_name": new_name,
                     "name": new_name,
@@ -55,8 +65,9 @@ class ManagerAccountView(APIView):
             )
 
         try:
-            set_manager_display_name(request.user.pk, new_name)
-        except Exception:
+            set_manager_display_name(supabase_id, new_name)
+        except Exception as exc:
+            logger.warning("Failed to save display name for user %s: %s", supabase_id, exc)
             return Response(
                 {"error": "Could not save your name. Please try again."},
                 status=status.HTTP_502_BAD_GATEWAY,
@@ -76,13 +87,13 @@ class ManagerAccountView(APIView):
                 + (f" from {old_name}" if old_name and old_name != request.user.email else "")
             ),
             object_type="User",
-            object_id=request.user.pk,
+            object_id=supabase_id,
             changes={"display_name": {"old": old_name or None, "new": new_name}},
         )
 
         return Response(
             {
-                "id": str(request.user.pk),
+                "id": supabase_id,
                 "email": request.user.email or "",
                 "display_name": new_name,
                 "name": new_name,

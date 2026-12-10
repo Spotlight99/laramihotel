@@ -110,4 +110,5 @@ class SupabaseAuthentication(TokenAuthentication):
         )
         user.user_metadata = metadata
         user.display_name = display_name
+        user.supabase_id = str(user_id)
         return (user, key)

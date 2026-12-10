@@ -225,9 +225,16 @@ class ManagerAccountTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.data["display_name"], "Emmanuel Ihejirika")
         self.assertEqual(mock_set.call_count, 1)
-        self.assertIn("Emmanuel Ihejirika", [str(c.args[-1]) for c in mock_set.call_args_list])
+        # Regression guard: the Supabase admin API needs the user's UUID
+        # (stored as the Django username), never the integer pk — sending
+        # "2" made every name save fail with 422 in production.
+        self.assertEqual(
+            mock_set.call_args_list[0].args,
+            (self.manager.username, "Emmanuel Ihejirika"),
+        )
 
         entry = AuditLog.objects.get(event="account.name_changed")
+        self.assertEqual(entry.actor_user_id, self.manager.username)
         self.assertEqual(entry.category, "account")
         self.assertEqual(entry.actor_name, "Emmanuel Ihejirika")
         self.assertEqual(entry.changes["display_name"]["new"], "Emmanuel Ihejirika")
@@ -237,6 +244,7 @@ class ManagerAccountTests(TestCase):
         response = self.client.get("/api/admin/account/")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.data["display_name"], "Zainab Bello")
+        self.assertEqual(response.data["id"], self.manager.username)
 
     def test_empty_name_rejected(self):
         response = self.client.patch(

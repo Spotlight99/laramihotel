@@ -9,6 +9,7 @@ even if the underlying record is later edited or deleted.
 import logging
 
 from .models import AuditLog
+from .manager_profiles import supabase_user_id
 from .permissions import user_display_name, user_is_manager
 
 logger = logging.getLogger(__name__)
@@ -74,7 +75,9 @@ def record_audit(
         if actor is not None and getattr(actor, "is_authenticated", False):
             resolved_name = actor_name or user_display_name(actor)
             resolved_email = actor_email or (actor.email or "")
-            actor_user_id = str(actor.pk)
+            # Store the Supabase UUID (the Django username), matching
+            # user_roles lookups — never the local integer pk.
+            actor_user_id = supabase_user_id(actor)
         else:
             resolved_name = actor_name or ""
             resolved_email = actor_email or ""
