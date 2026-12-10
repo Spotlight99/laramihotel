@@ -21,7 +21,10 @@ export default function BackToTop() {
   }, []);
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Instant placement: a smooth flight from deep in the page is the
+    // "fast scroll" visitors complain about. The button appears because
+    // they asked for the top — put them there, immediately.
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
 
   return (

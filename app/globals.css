@@ -16,6 +16,15 @@ html {
   scroll-padding-top: 88px;
 }
 
+/* Tap navigation kill-switch: while set, every programmatic/browser jump
+   lands instantly. The 2026 standard (NNGroup / Apple HIG / Material) is
+   instant placement for cross-page/section travel — animated flights over
+   thousands of px are disorienting, unreachable mid-flight, and read as
+   "fast scroll" bugs. Short same-screen nudges keep smooth behaviour. */
+html.no-smooth-scroll {
+  scroll-behavior: auto !important;
+}
+
 body {
   font-family: var(--font-lato);
   background-color: var(--paper);
@@ -390,6 +399,17 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .page-curtain, .route-progress { view-transition-name: none; }
 
 /* --- Brand curtain for full document loads ------------------------------- */
+/* Safari fallback cross-fade for route changes without the View
+   Transitions API: a brief content tint while the new page settles.
+   Controlled by TransitionProvider via body.route-fading. */
+@keyframes route-fade-in {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+body.route-fading main {
+  animation: route-fade-in 220ms ease-out;
+}
+
 .page-curtain {
   position: fixed;
   inset: 0;
