@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
@@ -31,6 +31,21 @@ export default function Navbar() {
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
+  }, [open]);
+
+  // Close on Escape and when the viewport grows to desktop (avoids a stuck
+  // open sheet at md+ where the toggle itself is hidden).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onChange = () => { if (mq.matches) setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    mq.addEventListener("change", onChange);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      mq.removeEventListener("change", onChange);
+    };
   }, [open]);
 
   return (
@@ -79,54 +94,60 @@ export default function Navbar() {
           </a>
         </nav>
 
-        {/* Mobile toggle */}
+        {/* Mobile toggle — bars morph into an X when open */}
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
+          aria-controls="mobile-nav"
           aria-label={open ? "Close menu" : "Open menu"}
           className={`md:hidden flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
             solid ? "text-forest-950" : "text-white"
           }`}
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
-            {open ? (
-              <path d="M6 6l12 12M18 6L6 18" />
-            ) : (
-              <>
-                <path d="M4 7h16" />
-                <path d="M4 12h16" />
-                <path d="M4 17h16" />
-              </>
-            )}
-          </svg>
+          <span className={`menu-icon ${open ? "is-open" : ""}`} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
         </button>
       </div>
 
-      {/* Mobile sheet */}
-      {open && (
-        <div className="md:hidden border-t border-forest-900/10 bg-[#faf8f3] px-6 py-6 shadow-xl">
-          <nav className="flex flex-col gap-1">
-            {LINKS.map((l) => (
+      {/* Mobile sheet — always mounted so the close animation can play;
+          visibility:hidden keeps closed links out of the tab order. */}
+      <div
+        id="mobile-nav"
+        aria-hidden={!open}
+        className={`mobile-menu md:hidden border-t border-forest-900/10 bg-[#faf8f3] shadow-xl ${
+          open ? "is-open visible" : "invisible"
+        }`}
+      >
+        <div>
+          <nav className="flex flex-col gap-1 px-6 py-6">
+            {LINKS.map((l, i) => (
               <a
                 key={l.href}
                 href={linkFor(l.href)}
+                tabIndex={open ? undefined : -1}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-3 text-base font-medium text-forest-900 hover:bg-forest-900/5"
+                style={{ "--nav-delay": `${i * 45}ms` } as CSSProperties}
+                className="nav-link rounded-lg px-3 py-3 text-base font-medium text-forest-900 hover:bg-forest-900/5"
               >
                 {l.label}
               </a>
             ))}
             <a
               href={onHome ? "#booking-search" : "/#rooms"}
+              tabIndex={open ? undefined : -1}
               onClick={() => setOpen(false)}
-              className="btn-gold mt-3 rounded-full px-5 py-3 text-center text-sm font-semibold"
+              style={{ "--nav-delay": `${LINKS.length * 45}ms` } as CSSProperties}
+              className="nav-link btn-gold mt-3 rounded-full px-5 py-3 text-center text-sm font-semibold"
             >
               Book now
             </a>
           </nav>
         </div>
-      )}
+      </div>
     </header>
   );
 }

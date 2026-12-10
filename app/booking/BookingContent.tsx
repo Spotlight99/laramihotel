@@ -377,7 +377,7 @@ export default function BookingPage() {
 
   // Shared editorial field styling
   const fieldClass = (hasError: boolean) =>
-    `w-full rounded-[4px] border bg-white px-3.5 py-3 text-[15px] text-forest-950 outline-none transition-colors placeholder:text-forest-400 focus:ring-2 focus:ring-gold-500/20 ${
+    `w-full min-w-0 max-w-full rounded-[4px] border bg-white px-3.5 py-3 text-[15px] text-forest-950 outline-none transition-colors placeholder:text-forest-400 focus:ring-2 focus:ring-gold-500/20 ${
       hasError ? 'border-red-400 focus:border-red-500' : 'border-forest-900/15 focus:border-gold-500'
     }`;
 
@@ -612,7 +612,7 @@ export default function BookingPage() {
                 <h2 className="font-display text-xl tracking-tight text-forest-950">Guest details</h2>
 
                 <div className="mt-5 space-y-5">
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 [&>*]:min-w-0">
                     <div>
                       <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="check-in">{sameDay ? 'Date' : 'Check-in'}</label>
                       <input
@@ -695,7 +695,7 @@ export default function BookingPage() {
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 [&>*]:min-w-0">
                     <div>
                       <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="guest-email">Email</label>
                       <input
@@ -739,7 +739,7 @@ export default function BookingPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 [&>*]:min-w-0">
                     <div>
                       <label className="mb-1.5 block text-[13px] font-semibold text-forest-700" htmlFor="guest-count">Guests</label>
                       <select

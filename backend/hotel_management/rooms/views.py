@@ -1,4 +1,13 @@
 from rest_framework import viewsets, status, filters
+from rest_framework.pagination import PageNumberPagination
+
+
+class RoomCataloguePagination(PageNumberPagination):
+    # The public rooms list is one small catalogue (29 rooms): let the
+    # frontend fetch it in a single request instead of two sequential pages.
+    page_size = 100
+    page_size_query_param = 'page_size'
+    max_page_size = 100
 from rest_framework.decorators import action, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
@@ -40,7 +49,8 @@ class RoomViewSet(viewsets.ReadOnlyModelViewSet):
     search_fields = ['room_number', 'room_type']
     ordering_fields = ['price_per_night', 'room_type']
     permission_classes = [AllowAny]
-    
+    pagination_class = RoomCataloguePagination
+
     @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def available(self, request):
         """Get available rooms for specific dates"""

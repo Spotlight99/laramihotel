@@ -140,9 +140,11 @@ export const roomsAPI = {
 
   getAll: async () => {
     // The API paginates the room catalogue (20 per page by default) and the
-    // hotel has more rooms than fit on one page, so walk every page. Stopping
-    // at page one would silently drop rooms from the public site.
-    let url: string | null = `${API_BASE_URL}/rooms/?t=${Date.now()}`;
+    // hotel has more rooms than fit on one page. Ask for the whole catalogue
+    // in one request (the backend allows page_size up to 100) so the rooms
+    // list never waits on a second sequential page; the loop below still
+    // walks any remaining pages if the hotel ever grows past that.
+    let url: string | null = `${API_BASE_URL}/rooms/?page_size=100&t=${Date.now()}`;
     const result: any[] = [];
     let pages = 0;
 

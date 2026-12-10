@@ -287,7 +287,7 @@ export default function Rooms() {
           id="booking-search"
           className="mb-4 rounded-[6px] border border-forest-900/10 bg-white p-3 shadow-[0_6px_24px_rgba(27,36,32,0.06)]"
         >
-          <div className="flex flex-col gap-2 md:flex-row md:items-end">
+          <div className="flex flex-col gap-2 md:flex-row md:items-end [&>*]:min-w-0">
             <label className="flex-1 rounded-[4px] px-4 py-3 transition-colors hover:bg-forest-900/[0.03]">
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-forest-600">
                 Check-in
@@ -303,7 +303,7 @@ export default function Rooms() {
                   if (nightCount(v, checkOut) <= 0) setCheckOut(addDays(v, 1));
                   setSearched(false);
                 }}
-                className="mt-1 w-full bg-transparent text-[15px] font-medium text-forest-950 outline-none disabled:text-forest-400"
+                className="mt-1 w-full min-w-0 max-w-full bg-transparent text-[15px] font-medium text-forest-950 outline-none disabled:text-forest-400"
               />
             </label>
             <div className="hidden h-9 w-px self-center bg-forest-900/10 md:block" aria-hidden="true" />
@@ -320,7 +320,7 @@ export default function Rooms() {
                   setCheckOut(e.target.value);
                   setSearched(false);
                 }}
-                className="mt-1 w-full bg-transparent text-[15px] font-medium text-forest-950 outline-none disabled:text-forest-400"
+                className="mt-1 w-full min-w-0 max-w-full bg-transparent text-[15px] font-medium text-forest-950 outline-none disabled:text-forest-400"
               />
             </label>
             <button
@@ -477,6 +477,7 @@ function RoomRow({
             src={src}
             alt={`${label} at Kelvina Hotel`}
             fill
+            loading={rowIndex === 0 ? "eager" : "lazy"}
             sizes="(max-width: 640px) 100vw, 42vw"
             onError={() => setImgError(true)}
             className="object-cover transition-transform duration-[600ms] ease-out group-hover:scale-[1.03]"
