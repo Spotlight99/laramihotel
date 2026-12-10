@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Playfair_Display, Lato } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/authContext";
+import ScrollRestoration from "@/components/ScrollRestoration";
 import { SITE_URL, HOTEL, hotelJsonLd, websiteJsonLd } from "@/lib/seo";
 
 /* Self-hosted fonts (next/font): no render-blocking Google stylesheet,
@@ -89,6 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="font-body antialiased">
+        <ScrollRestoration />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
