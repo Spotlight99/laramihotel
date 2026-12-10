@@ -203,6 +203,28 @@ class AuditReadApiTests(TestCase):
         by_actor = self.client.get("/api/admin/activity/?actor_type=manager")
         self.assertEqual(by_actor.data["count"], 1)
 
+    def test_pagination_pages_through_results(self):
+        for i in range(5):
+            AuditLog.objects.create(
+                actor_name="Emmanuel Ihejirika",
+                actor_type="manager",
+                category="booking",
+                action="updated",
+                event="booking.updated",
+                summary=f"pagination probe {i}",
+            )
+        page1 = self.client.get("/api/admin/activity/?page=1&page_size=2")
+        self.assertEqual(page1.status_code, 200, page1.content)
+        self.assertEqual(len(page1.data["results"]), 2)
+        self.assertGreaterEqual(page1.data["count"], 7)
+        self.assertIsNotNone(page1.data["next"])
+
+        page2 = self.client.get("/api/admin/activity/?page=2&page_size=2")
+        self.assertEqual(page2.status_code, 200, page2.content)
+        self.assertEqual(len(page2.data["results"]), 2)
+        seen = {r["id"] for r in page1.data["results"]} & {r["id"] for r in page2.data["results"]}
+        self.assertEqual(seen, set())
+
     def test_search_matches_summary_and_actor(self):
         found = self.client.get("/api/admin/activity/?q=Demo")
         self.assertEqual(found.data["count"], 1)

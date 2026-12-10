@@ -7,6 +7,7 @@ history, not just the dashboard's latest few.
 
 from django.db.models import Q
 from rest_framework import serializers, viewsets
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 
 from .models import AuditLog
@@ -49,10 +50,18 @@ class AuditLogSerializer(serializers.ModelSerializer):
         }.get(obj.actor_type, "System")
 
 
+class AuditLogPagination(PageNumberPagination):
+    """Honour ?page_size= so the history UI can page 25 at a time."""
+    page_size = 25
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     """Full history with category / actor / search / date filters."""
 
     serializer_class = AuditLogSerializer
+    pagination_class = AuditLogPagination
     permission_classes = [IsAuthenticated, IsManager]
 
     def get_queryset(self):
