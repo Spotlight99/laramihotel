@@ -1,8 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Playfair_Display, Lato } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/authContext";
 import ScrollRestoration from "@/components/ScrollRestoration";
+import TransitionProvider from "@/components/transitions/TransitionProvider";
+import PageCurtain from "@/components/transitions/PageCurtain";
+import RouteProgress from "@/components/transitions/RouteProgress";
 import { SITE_URL, HOTEL, hotelJsonLd, websiteJsonLd } from "@/lib/seo";
 
 /* Self-hosted fonts (next/font): no render-blocking Google stylesheet,
@@ -90,8 +94,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="font-body antialiased">
+        {/* PageCurtain renders outside the transition tree — it covers the full
+            document on hard loads only; pointer-events:none so it never blocks
+            ScrollRestoration's instant scrollTo or any click underneath. */}
+        <PageCurtain />
+        {/* RouteProgress needs Suspense — it reads useSearchParams which
+            triggers CSR bailout in static pages without a boundary. */}
+        <Suspense fallback={null}>
+          <RouteProgress />
+        </Suspense>
         <ScrollRestoration />
-        <AuthProvider>{children}</AuthProvider>
+        <TransitionProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </TransitionProvider>
       </body>
     </html>
   );

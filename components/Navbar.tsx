@@ -59,7 +59,7 @@ export default function Navbar() {
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
+      className={`site-header fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         solid
           ? "bg-[#faf8f3]/95 backdrop-blur border-b border-forest-900/10"
           : "bg-transparent"
