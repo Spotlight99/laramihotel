@@ -33,17 +33,26 @@ export default function Navbar() {
     return () => { document.body.style.overflow = ""; };
   }, [open]);
 
-  // Close on Escape and when the viewport grows to desktop (avoids a stuck
-  // open sheet at md+ where the toggle itself is hidden).
+  // Close on Escape, on any tap outside the sheet/toggle, and when the
+  // viewport grows to desktop (avoids a stuck open sheet at md+ where the
+  // toggle itself is hidden). All paths go through setOpen(false), so the
+  // sheet's exit animation and the icon morph-back always play.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onPointerDown = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (t.closest("#mobile-nav") || t.closest('[aria-controls="mobile-nav"]')) return;
+      setOpen(false);
+    };
     const mq = window.matchMedia("(min-width: 768px)");
     const onChange = () => { if (mq.matches) setOpen(false); };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
     mq.addEventListener("change", onChange);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
       mq.removeEventListener("change", onChange);
     };
   }, [open]);
@@ -112,6 +121,15 @@ export default function Navbar() {
           </span>
         </button>
       </div>
+
+      {/* Tap-to-dismiss backdrop: covers the rest of the screen while the
+          sheet is open so a tap anywhere outside the sheet closes it (with
+          the exit animation). Stays mounted while closing, like the sheet. */}
+      <div
+        aria-hidden="true"
+        onClick={() => setOpen(false)}
+        className={`menu-backdrop md:hidden ${open ? "is-visible" : ""}`}
+      />
 
       {/* Mobile sheet — always mounted so the close animation can play;
           visibility:hidden keeps closed links out of the tab order. */}

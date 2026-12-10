@@ -204,6 +204,22 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   transition-delay: var(--nav-delay, 0ms);
 }
 
+/* Tap-to-dismiss backdrop behind the open sheet: fades in/out with the menu
+   and catches taps anywhere outside the sheet (which sits above it via the
+   header's stacking). pointer-events only while visible. */
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 26, 18, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.menu-backdrop.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 /* Hamburger → X morph (two bars that rotate into an X) */
 .menu-icon span {
   display: block;
@@ -222,6 +238,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   html { scroll-behavior: auto; }
   .mobile-menu,
   .mobile-menu a.nav-link,
+  .menu-backdrop,
   .menu-icon span { transition: none !important; }
   .mobile-menu a.nav-link { opacity: 1; transform: none; }
   .reveal,
