@@ -10,6 +10,7 @@ from .models import Room, Hotel
 from .serializers import RoomSerializer, RoomDetailSerializer, HotelSerializer
 from ..api.authentication import SupabaseAuthentication
 from ..api.permissions import IsManager
+from ..api.audit import record_audit, diff_changes
 from uuid import uuid4
 
 import os
@@ -26,6 +27,40 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsManager]
     parser_classes = (JSONParser, MultiPartParser, FormParser)
     
+    def update(self, request, *args, **kwargs):
+        room = self.get_object()
+        fields = ('room_number', 'room_type', 'price_per_night', 'half_day_price',
+                  'short_rest_price', 'is_active', 'status', 'capacity',
+                  'amenities', 'description')
+        before = {f: getattr(room, f, None) for f in fields}
+        response = super().update(request, *args, **kwargs)
+        if response.status_code in (200, 201):
+            # The serializer's update() returns a fresh instance; reload so
+            # the diff reads the actually-saved values.
+            room.refresh_from_db(fields=list(fields))
+            changes = diff_changes(room, list(fields), before=before)
+            if changes:
+                record_audit(
+                    request.user, category='room', action='updated',
+                    event='room.updated',
+                    summary=f'updated Room {room.room_number}',
+                    object_type='Room', object_id=room.id, changes=changes,
+                )
+        return response
+
+    def partial_update(self, request, *args, **kwargs):
+        return self.update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        room = self.get_object()
+        record_audit(
+            request.user, category='room', action='deleted',
+            event='room.deleted',
+            summary=f'deleted Room {room.room_number}',
+            object_type='Room', object_id=room.id,
+        )
+        return super().destroy(request, *args, **kwargs)
+
     def get_serializer_class(self):
         """Use detail serializer for all operations"""
         return RoomDetailSerializer
@@ -43,7 +78,14 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
                 'manager_whatsapp': ''
             }
         )
-        serializer.save(hotel=hotel)
+        room = serializer.save(hotel=hotel)
+        record_audit(
+            self.request.user, category='room', action='created',
+            event='room.created',
+            summary=(f'added Room {room.room_number} '
+                     f'({room.room_type}, ₦{room.price_per_night}/night)'),
+            object_type='Room', object_id=room.id,
+        )
     
     @action(detail=False, methods=['post'])
     def upload_image(self, request):
@@ -122,14 +164,21 @@ class AdminRoomViewSet(viewsets.ModelViewSet):
             room = self.get_object()
             amenities = request.data.get('amenities', [])
             
+            old_amenities = room.amenities
             # Convert list to comma-separated string
             if isinstance(amenities, list):
                 room.amenities = ', '.join(amenities)
             else:
                 room.amenities = amenities
-            
             room.save()
-            
+            record_audit(
+                request.user, category='room', action='updated',
+                event='room.amenities_updated',
+                summary=f'updated amenities for Room {room.room_number}',
+                object_type='Room', object_id=room.id,
+                changes={'amenities': {'old': old_amenities, 'new': room.amenities}},
+            )
+
             return Response(
                 RoomDetailSerializer(room).data,
                 status=status.HTTP_200_OK
@@ -179,10 +228,19 @@ class AdminHotelViewSet(viewsets.ViewSet):
                 'description', 'star_rating', 'property_type', 'website',
                 'country', 'payment_template', 'brand_color',
             ]
+            before_hotel = {f: getattr(hotel, f, None) for f in updatable}
             for field in updatable:
                 if field in request.data:
                     setattr(hotel, field, request.data.get(field))
             hotel.save()
+            changes = diff_changes(hotel, updatable, before=before_hotel)
+            if changes:
+                record_audit(
+                    request.user, category='hotel', action='updated',
+                    event='hotel.updated',
+                    summary=f'updated the hotel profile ({hotel.name})',
+                    object_type='Hotel', object_id=hotel.id, changes=changes,
+                )
 
             return Response(
                 HotelSerializer(hotel).data,

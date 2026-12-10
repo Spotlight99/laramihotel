@@ -10,6 +10,7 @@ from .serializers import RoomBookingSerializer, InvoiceSerializer
 from .services.room_status import sync_room_status
 from ..api.authentication import SupabaseAuthentication
 from ..api.permissions import IsManager
+from ..api.audit import record_audit, diff_changes
 from django.utils import timezone
 
 
@@ -24,6 +25,48 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
     authentication_classes = [SupabaseAuthentication]
     permission_classes = [IsAuthenticated, IsManager]
     parser_classes = (JSONParser,)
+
+    # Audit every literal booking edit / delete through the viewset.
+    def update(self, request, *args, **kwargs):
+        booking = self.get_object()
+        before = {f: getattr(booking, f, None) for f in (
+            'status', 'payment_status', 'amount_paid', 'total_price',
+            'check_in', 'check_out', 'guest_name', 'guest_email', 'guest_phone',
+        )}
+        response = super().update(request, *args, **kwargs)
+        if response.status_code == 200:
+            # The serializer's update() returns a fresh instance; reload so
+            # the diff reads the actually-saved values.
+            booking.refresh_from_db()
+            changes = diff_changes(booking, list(before), before=before)
+            if changes:
+                record_audit(
+                    request.user, category='booking', action='updated',
+                    event='booking.updated',
+                    summary=(f'updated booking {booking.reference} '
+                             f'for {booking.guest_name}'),
+                    object_type='RoomBooking', object_id=booking.id,
+                    changes=changes,
+                )
+                sync_room_status(booking.room)
+        return response
+
+    def partial_update(self, request, *args, **kwargs):
+        return self.update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        booking = self.get_object()
+        room = booking.room
+        record_audit(
+            request.user, category='booking', action='deleted',
+            event='booking.deleted',
+            summary=(f'deleted booking {booking.reference} '
+                     f'for {booking.guest_name} (Room {room.room_number})'),
+            object_type='RoomBooking', object_id=booking.id,
+        )
+        response = super().destroy(request, *args, **kwargs)
+        sync_room_status(room)
+        return response
 
     def get_queryset(self):
         """Return all bookings for admin view.
@@ -51,8 +94,17 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
             # Mark booking as confirmed. We deliberately do NOT flip the room's
             # global status here: availability is date-based, and setting the
             # room to RESERVED would hide it from every future date.
+            old_status = booking.status
             booking.status = 'CONFIRMED'
             booking.save()
+            record_audit(
+                request.user, category='booking', action='updated',
+                event='booking.status_changed',
+                summary=(f'confirmed booking {booking.reference} '
+                         f'for {booking.guest_name} (Room {booking.room.room_number})'),
+                object_type='RoomBooking', object_id=booking.id,
+                changes={'status': {'old': old_status, 'new': 'CONFIRMED'}},
+            )
 
             room_status = sync_room_status(booking.room)
 
@@ -85,8 +137,17 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+            old_status = booking.status
             booking.status = 'CHECKED_IN'
             booking.save()
+            record_audit(
+                request.user, category='booking', action='updated',
+                event='booking.checked_in',
+                summary=(f'checked in {booking.guest_name} '
+                         f'(Room {booking.room.room_number}, {booking.reference})'),
+                object_type='RoomBooking', object_id=booking.id,
+                changes={'status': {'old': old_status, 'new': 'CHECKED_IN'}},
+            )
 
             # Log the arrival for housekeeping, but never fail check-in if a
             # housekeeping row already exists.
@@ -154,9 +215,24 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+            before_payment = {
+                'payment_status': booking.payment_status,
+                'amount_paid': booking.amount_paid,
+            }
             booking.payment_status = new_status
             booking.amount_paid = amount_paid
             booking.save(update_fields=['payment_status', 'amount_paid'])
+            record_audit(
+                request.user, category='payment', action='updated',
+                event='payment.marked_paid' if new_status == 'PAID' else 'payment.updated',
+                summary=(f'marked booking {booking.reference} '
+                         + (f'as paid ₦{amount_paid}' if new_status == 'PAID'
+                            else f'payment set to {new_status} (₦{amount_paid})')
+                         + f' ({booking.guest_name}, Room {booking.room.room_number})'),
+                object_type='RoomBooking', object_id=booking.id,
+                changes=diff_changes(
+                    booking, ['payment_status', 'amount_paid'], before=before_payment),
+            )
 
             return Response({
                 'booking': RoomBookingSerializer(booking).data,
@@ -191,8 +267,17 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
             
             # Mark booking as checked out (COMPLETED is not a valid booking
             # status; CHECKED_OUT is).
+            old_status = booking.status
             booking.status = 'CHECKED_OUT'
             booking.save()
+            record_audit(
+                request.user, category='booking', action='updated',
+                event='booking.checked_out',
+                summary=(f'checked out {booking.guest_name} '
+                         f'(Room {booking.room.room_number}, {booking.reference})'),
+                object_type='RoomBooking', object_id=booking.id,
+                changes={'status': {'old': old_status, 'new': 'CHECKED_OUT'}},
+            )
 
             # Recompute the room's display status from its remaining bookings
             # rather than assuming AVAILABLE (the room may be booked again).
@@ -231,8 +316,17 @@ class AdminBookingViewSet(viewsets.ModelViewSet):
                 )
             
             # Mark booking as cancelled
+            old_status = booking.status
             booking.status = 'CANCELLED'
             booking.save()
+            record_audit(
+                request.user, category='booking', action='updated',
+                event='booking.cancelled',
+                summary=(f'cancelled booking {booking.reference} '
+                         f'for {booking.guest_name} (Room {booking.room.room_number})'),
+                object_type='RoomBooking', object_id=booking.id,
+                changes={'status': {'old': old_status, 'new': 'CANCELLED'}},
+            )
 
             # Recompute the room's status from the bookings that remain.
             room_status = sync_room_status(booking.room)

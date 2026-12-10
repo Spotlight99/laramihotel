@@ -25,7 +25,8 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { adminAPI } from '@/lib/admin-api';
+import { adminAPI, type AuditEntry } from '@/lib/admin-api';
+import ActivityRow from '@/components/admin/ActivityRow';
 import { BookingStatusBadge, ErrorNote, Spinner, naira, formatDate, GOLD } from '@/components/admin/ui';
 import { localDateKey, parseDateOnly } from '@/lib/bookingUtils';
 
@@ -75,6 +76,7 @@ function shortNaira(v: number) {
 export default function AdminDashboard() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [activity, setActivity] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,12 +86,21 @@ export default function AdminDashboard() {
   const load = useCallback(async () => {
     if (!firstLoad.current) setRefreshing(true);
     try {
-      const [roomsData, bookingsData] = await Promise.all([
+      const [roomsData, bookingsData, activityData] = await Promise.allSettled([
         adminAPI.getAllRooms(),
         adminAPI.getAllBookings(),
+        adminAPI.getActivity({ page_size: 10 }),
       ]);
-      setRooms(Array.isArray(roomsData) ? roomsData : []);
-      setBookings(Array.isArray(bookingsData) ? bookingsData : []);
+      if (roomsData.status === 'rejected' && bookingsData.status === 'rejected') {
+        throw roomsData.reason;
+      }
+      setRooms(roomsData.status === 'fulfilled' && Array.isArray(roomsData.value) ? roomsData.value : []);
+      setBookings(bookingsData.status === 'fulfilled' && Array.isArray(bookingsData.value) ? bookingsData.value : []);
+      setActivity(
+        activityData.status === 'fulfilled' && Array.isArray(activityData.value?.results)
+          ? activityData.value.results
+          : [],
+      );
       setUpdatedAt(new Date());
       setError(null);
     } catch (err: any) {
@@ -347,40 +358,27 @@ export default function AdminDashboard() {
       </div>
 
       <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-        <h3 className="mb-4 text-sm font-semibold text-[#0F172A]">Activity Feed</h3>
-        {recent.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-400">No recent activity</p>
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-[#0F172A]">Activity Feed</h3>
+          <Link
+            href="/admin/activity"
+            className="text-xs font-medium text-[#C8A96A] hover:underline"
+          >
+            View full history
+          </Link>
+        </div>
+        {activity.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-400">
+            Nothing recorded yet — changes will appear here as they happen.
+          </p>
         ) : (
-          <div className="space-y-4">
-            {recent.slice(0, 6).map((b) => (
-              <div key={`act-${b.id}`} className="flex items-start gap-3">
-                <span
-                  className="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full"
-                  style={{ backgroundColor: GOLD }}
-                />
-                <div className="min-w-0">
-                  <p className="text-xs text-[#0F172A]">
-                    <span className="font-medium">{b.guest_name || 'A guest'}</span>{' '}
-                    <span className="text-slate-500">
-                      {b.status === 'CONFIRMED'
-                        ? 'confirmed a booking for'
-                        : b.status === 'CANCELLED'
-                          ? 'cancelled a booking for'
-                          : b.status === 'CHECKED_IN'
-                            ? 'checked in to'
-                            : b.status === 'CHECKED_OUT' || b.status === 'COMPLETED'
-                              ? 'checked out of'
-                              : 'booked'}
-                    </span>{' '}
-                    Room {b.room?.room_number || '—'}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    {formatDate(b.check_in)} → {formatDate(b.check_out)}
-                  </p>
-                </div>
-              </div>
+          <ul className="space-y-4">
+            {activity.map((entry) => (
+              <li key={entry.id}>
+                <ActivityRow item={entry} />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

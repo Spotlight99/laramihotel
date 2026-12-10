@@ -9,3 +9,4 @@ DATABASES = {
 }
 
 # Keep other settings the same as base settings
+SUPABASE_JWT_SECRET = "test-secret"

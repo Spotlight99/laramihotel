@@ -17,6 +17,7 @@ from .serializers import (
 )
 from hotel_management.rooms.models import Room
 from ..api.permissions import user_is_manager, IsManager
+from ..api.audit import record_audit, diff_changes
 
 # Fields safe to expose anonymously when checking a room's booked dates.
 PUBLIC_AVAILABILITY_FIELDS = ('id', 'room_id', 'check_in', 'check_out', 'status')
@@ -141,6 +142,20 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
         invoice = booking.invoice
         sync_room_status(booking.room)
 
+        record_audit(
+            request.user,
+            category="booking",
+            action="created",
+            event="booking.created",
+            summary=(
+                f"new booking {booking.reference} "
+                f"for {booking.guest_name} (Room {booking.room.room_number}, "
+                f"₦{booking.total_price})"
+            ),
+            object_type="RoomBooking",
+            object_id=booking.id,
+        )
+
         # Send the confirmation in a background thread so a slow EmailJS call
         # never delays or fails the booking response.
         threading.Thread(
@@ -222,11 +237,34 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
     def confirm_payment(self, request, pk=None):
         booking = self.get_object()
 
+        before_payment = {
+            "payment_status": booking.payment_status,
+            "amount_paid": booking.amount_paid,
+            "status": booking.status,
+        }
         booking.payment_status = "PAID"
         booking.amount_paid = booking.total_price
         if booking.status == "PENDING":
             booking.status = "CONFIRMED"
         booking.save()
+        record_audit(
+            request.user,
+            category="payment",
+            action="updated",
+            event="payment.marked_paid",
+            summary=(
+                f"marked booking {booking.reference} as paid "
+                f"₦{booking.total_price} ({booking.guest_name}, "
+                f"Room {booking.room.room_number})"
+            ),
+            object_type="RoomBooking",
+            object_id=booking.id,
+            changes=diff_changes(
+                booking,
+                ["payment_status", "amount_paid", "status"],
+                before=before_payment,
+            ),
+        )
 
         if hasattr(booking, "invoice"):
             invoice = booking.invoice
@@ -251,8 +289,22 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        previous_status = booking.status
         booking.status = "CHECKED_IN"
         booking.save()
+        record_audit(
+            request.user,
+            category="booking",
+            action="updated",
+            event="booking.checked_in",
+            summary=(
+                f"checked in {booking.guest_name} "
+                f"(Room {booking.room.room_number}, {booking.reference})"
+            ),
+            object_type="RoomBooking",
+            object_id=booking.id,
+            changes={"status": {"old": previous_status, "new": "CHECKED_IN"}},
+        )
 
         BookingService.create_housekeeping(booking)
         sync_room_status(booking.room)
@@ -274,8 +326,22 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        previous_status = booking.status
         booking.status = "CHECKED_OUT"
         booking.save()
+        record_audit(
+            request.user,
+            category="booking",
+            action="updated",
+            event="booking.checked_out",
+            summary=(
+                f"checked out {booking.guest_name} "
+                f"(Room {booking.room.room_number}, {booking.reference})"
+            ),
+            object_type="RoomBooking",
+            object_id=booking.id,
+            changes={"status": {"old": previous_status, "new": "CHECKED_OUT"}},
+        )
 
         sync_room_status(booking.room)
 
@@ -328,8 +394,22 @@ class RoomBookingViewSet(viewsets.ModelViewSet):
                 )
 
             # Update booking status
+            previous_status = booking.status
             booking.status = "CANCELLED"
             booking.save()
+            record_audit(
+                request.user,
+                category="booking",
+                action="updated",
+                event="booking.cancelled",
+                summary=(
+                    f"cancelled booking {booking.reference} "
+                    f"for {booking.guest_name} (Room {booking.room.room_number})"
+                ),
+                object_type="RoomBooking",
+                object_id=booking.id,
+                changes={"status": {"old": previous_status, "new": "CANCELLED"}},
+            )
 
             # Update invoice if exists. "CANCELLED" is a stay status, not a
             # payment status: a cancelled booking that had money paid is

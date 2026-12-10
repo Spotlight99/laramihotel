@@ -27,6 +27,23 @@ def user_is_manager(user) -> bool:
     return bool(row) and str(row[0]).lower() in MANAGER_ROLES
 
 
+def user_display_name(user) -> str:
+    """Human name for audit rows and the UI: the manager's chosen display
+    name (set in Account Settings, carried on the authenticated user),
+    falling back to their email — never an opaque user id."""
+    if not user:
+        return ""
+    name = (getattr(user, "display_name", "") or "").strip()
+    if not name:
+        metadata = getattr(user, "user_metadata", None) or {}
+        name = (
+            (metadata.get("display_name") or "").strip()
+            or (metadata.get("full_name") or "").strip()
+            or (metadata.get("name") or "").strip()
+        )
+    return name or (getattr(user, "email", "") or "")
+
+
 class IsManager(BasePermission):
     """Allows access only to authenticated managers/admins."""
 

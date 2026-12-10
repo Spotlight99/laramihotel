@@ -8,6 +8,7 @@ import {
   BedDouble,
   CalendarCheck,
   Building2,
+  History,
   LogOut,
   Menu,
   X,
@@ -41,6 +42,7 @@ const NAV = [
   { href: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
   { href: '/admin/rooms', label: 'Rooms', icon: BedDouble },
   { href: '/admin/hotel', label: 'Hotel Info', icon: Building2 },
+  { href: '/admin/activity', label: 'History', icon: History },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -209,6 +211,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     router.push('/admin/login');
   };
 
+  // The signed-in manager's display name (Account Settings). Loaded here,
+  // before any early return, so the sidebar/avatar/menu share one name.
+  const email: string = user?.email ?? '';
+  const [accountName, setAccountName] = useState('');
+  useEffect(() => {
+    if (!email) return;
+    let cancelled = false;
+    adminAPI
+      .getAccount()
+      .then((account) => {
+        if (!cancelled && account?.display_name) setAccountName(account.display_name);
+      })
+      .catch(() => {
+        // Keep the email fallback; the settings page still works on retry.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [email, pathname]);
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -249,9 +271,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  const email: string = user?.email ?? '';
-  const displayName = email.split('@')[0] || 'Manager';
-  const initials = displayName.slice(0, 2).toUpperCase();
+  // The manager's own name from Account Settings, falling back to the
+  // email local-part until they set one — so the sidebar/avatar always
+  // show the same name the History records their actions under.
+  const displayName = accountName.trim() || email.split('@')[0] || 'Manager';
+  const initials = displayName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('') || displayName.slice(0, 2).toUpperCase();
 
   const NavLinks = (
     <nav className="flex-1 space-y-1 px-3 py-4">
@@ -458,8 +488,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <>
                   <div className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
                     <div className="border-b border-slate-100 px-4 py-3">
-                      <p className="truncate text-sm font-semibold text-[#0F172A]">{email}</p>
-                      <p className="text-xs text-slate-400">Signed in as manager</p>
+                      <p className="truncate text-sm font-semibold text-[#0F172A]" title={email}>
+                        {displayName}
+                      </p>
+                      <p className="truncate text-xs text-slate-400">{email} · Signed in as manager</p>
                     </div>
                     <div className="p-1.5">
                       <Link
@@ -471,7 +503,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         Hotel profile
                       </Link>
                       <Link
-                        href="/admin/hotel"
+                        href="/admin/settings"
                         onClick={() => setMenuOpen(false)}
                         className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
                       >

@@ -99,4 +99,15 @@ class SupabaseAuthentication(TokenAuthentication):
         user, _ = User.objects.get_or_create(
             username=str(user_id), defaults={"email": email}
         )
+        # Keep the names the manager chose in their profile/account
+        # settings (Supabase user_metadata) on the request user, so audit
+        # rows and API responses show human names instead of emails/ids.
+        metadata = payload.get("user_metadata") or {}
+        display_name = (
+            (metadata.get("display_name") or "").strip()
+            or (metadata.get("full_name") or "").strip()
+            or (metadata.get("name") or "").strip()
+        )
+        user.user_metadata = metadata
+        user.display_name = display_name
         return (user, key)

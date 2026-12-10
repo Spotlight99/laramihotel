@@ -178,5 +178,71 @@ export const adminAPI = {
       method: 'PATCH',
       body: JSON.stringify(data),
     });
-},
+  },
+
+  // Manager history (audit log) — full, filterable, paginated.
+  getActivity: (filters: AuditFilters = {}) =>
+    makeAuthenticatedRequest(`/admin/activity/?${auditQuery(filters)}`),
+
+  // The signed-in manager's own account settings.
+  getAccount: () => makeAuthenticatedRequest('/admin/account/'),
+  updateAccountName: (display_name: string) =>
+    makeAuthenticatedRequest('/admin/account/', {
+      method: 'PATCH',
+      body: JSON.stringify({ display_name }),
+    }),
+}
+
+// One row of the manager history (bank-history style audit log).
+export interface AuditEntry {
+  id: number;
+  actor_user_id: string;
+  actor_name: string;
+  actor_email: string;
+  actor_type: 'manager' | 'guest' | 'system';
+  category: 'booking' | 'payment' | 'room' | 'hotel' | 'account';
+  action: 'created' | 'updated' | 'deleted';
+  event: string;
+  object_type: string;
+  object_id: string;
+  summary: string;
+  changes: Record<string, { old: string | null; new: string | null }>;
+  created_at: string;
+  actor_display: string;
+}
+
+export interface AuditPage {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: AuditEntry[];
+}
+
+export interface AuditFilters {
+  category?: string;
+  actor_type?: string;
+  q?: string;
+  date_from?: string;
+  date_to?: string;
+  page?: number;
+  page_size?: number;
+}
+
+function auditQuery(filters: AuditFilters): string {
+  const params = new URLSearchParams();
+  if (filters.category) params.set('category', filters.category);
+  if (filters.actor_type) params.set('actor_type', filters.actor_type);
+  if (filters.q) params.set('q', filters.q);
+  if (filters.date_from) params.set('date_from', filters.date_from);
+  if (filters.date_to) params.set('date_to', filters.date_to);
+  params.set('page', String(filters.page || 1));
+  params.set('page_size', String(filters.page_size || 25));
+  return params.toString();
+}
+
+// The signed-in manager's own account (display name shown across the portal).
+export interface ManagerAccount {
+  id: string;
+  email: string;
+  display_name: string;
 }
