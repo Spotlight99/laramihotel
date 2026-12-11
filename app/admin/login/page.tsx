@@ -98,10 +98,15 @@ export default function AdminLogin() {
         const apiBase = (
           process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'
         ).replace(/\/$/, '');
+        // The backend is on Render's free tier and can sleep — a cold
+        // start takes ~50s. Without a timeout the button just keeps
+        // rolling and the user assumes nothing happened. Bound the wait
+        // at 20s, then fall back to Supabase's own sender below.
         const resp = await fetch(`${apiBase}/auth/password-reset/`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: resetEmailValue }),
+          signal: AbortSignal.timeout(20_000),
         });
         if (!resp.ok) throw new Error(`reset ${resp.status}`);
       } catch {
