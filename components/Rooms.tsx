@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, ArrowUpDown, BedDouble, CalendarDays, Check, ChevronDown, Search, SearchX, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, BedDouble, Check, ChevronDown, Search, SearchX, Users } from 'lucide-react';
 import clsx from 'clsx';
 
 function cn(...inputs: (string | false | null | undefined)[]) {
@@ -380,10 +380,6 @@ export default function Rooms({ initialRooms }: { initialRooms?: Room[] }) {
           </div>
         )}
 
-        <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-forest-800/60">
-          <CalendarDays className="h-3.5 w-3.5 text-gold-600" aria-hidden="true" />
-          Taken rooms disappear automatically — you can never double-book.
-        </p>
       </div>
     </section>
   );
