@@ -33,29 +33,60 @@ export default function ResetPasswordPage() {
     let cancelled = false;
     let readyNow = false;
 
+    const markReady = () => {
+      if (cancelled) return;
+      readyNow = true;
+      setReady(true);
+      setExpired(false);
+    };
+
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (cancelled) return;
-      if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') {
-        readyNow = true;
-        setReady(true);
-        setExpired(false);
+      if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && session)) {
+        markReady();
       }
     });
 
-    // Fallback: an existing session from the recovery link.
-    supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled && data.session) {
-        readyNow = true;
-        setReady(true);
-        setExpired(false);
+    // The Supabase recovery link lands with the tokens in the URL. On
+    // some browsers (notably iOS Safari, incl. the in-app browser used
+    // from Gmail) the automatic exchange does not complete, so we must
+    // exchange them explicitly instead of just listening for a session
+    // that never fires — otherwise the fields stay disabled and no
+    // keyboard ever appears.
+    (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (!error) {
+          markReady();
+          return;
+        }
+      } else {
+        const hash = new URLSearchParams(window.location.hash.substring(1));
+        const accessToken = hash.get('access_token');
+        const refreshToken = hash.get('refresh_token');
+        if (accessToken && refreshToken) {
+          const { error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (!error) {
+            markReady();
+            return;
+          }
+        }
       }
-    });
+      // Fallback: an existing session from the recovery link.
+      const { data } = await supabase.auth.getSession();
+      if (!cancelled && data.session) markReady();
+    })();
 
     const timer = window.setTimeout(() => {
       if (!cancelled && !readyNow) setExpired(true);
-    }, 6000);
+    }, 10000);
 
     return () => {
       cancelled = true;
@@ -67,6 +98,7 @@ export default function ResetPasswordPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!ready) return; // button is inert until the link is verified — no misleading errors
     if (password.length < 6) {
       setError('Please use at least 6 characters.');
       return;
