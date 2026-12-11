@@ -150,8 +150,10 @@ export const websiteJsonLd = {
   inLanguage: "en-NG",
 };
 
+// Only indexable routes belong in the sitemap. /reservation is deliberately
+// noindex (private booking lookup) — listing it here made Google drop the
+// whole sitemap's trust and stall indexing for days.
 export const PUBLIC_ROUTES = [
   { path: "/", priority: 1.0, changeFrequency: "daily" as const },
   { path: "/booking", priority: 0.8, changeFrequency: "weekly" as const },
-  { path: "/reservation", priority: 0.6, changeFrequency: "monthly" as const },
 ];
