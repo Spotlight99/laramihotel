@@ -94,26 +94,41 @@ export function generateWhatsAppMessage({
   bookingReference,
   guestName,
   roomName,
+  roomNumber,
   checkIn,
   checkOut,
+  numberOfGuests,
+  total,
 }: {
   bookingReference: string;
   guestName: string;
   roomName: string;
+  roomNumber?: string;
   checkIn: string;
   checkOut: string;
+  numberOfGuests?: number;
+  total?: number;
 }) {
-  return [
+  // Sent when the guest taps “Message hotel on WhatsApp to pay” right
+  // after reserving — payment has NOT happened yet at this point, so the
+  // message asks for payment details and promises the receipt next.
+  const lines = [
     'Hello Kelvina Hotel,',
-    'I have completed payment for my reservation.',
+    'I just booked online and would like to pay.',
+    '',
     `Booking Reference: ${bookingReference}`,
     `Guest: ${guestName}`,
-    `Room: ${roomName}`,
-    `Check-in: ${checkIn}`,
-    `Check-out: ${checkOut}`,
-    'Please find my payment receipt attached.',
-    'Thank you.',
-  ].join('\n');
+    `Room: ${roomName}${roomNumber ? ` (Room ${roomNumber})` : ''}`,
+    `Check-in: ${formatDate(checkIn)}`,
+    `Check-out: ${formatDate(checkOut)}`,
+  ];
+  if (numberOfGuests) lines.push(`Guests: ${numberOfGuests}`);
+  if (total) lines.push(`Amount due: ${formatCurrency(total)}`);
+  lines.push(
+    '',
+    'Please send me the payment details to complete my booking. I will share my payment receipt here once paid. Thank you.',
+  );
+  return lines.join('\n');
 }
 
 export function formatReservationDates(checkIn: string, checkOut: string) {
@@ -131,8 +146,11 @@ export function formatCurrency(amount: number) {
 
 export function buildWhatsAppUrl(message: string, phone?: string | null) {
   const encodedMessage = encodeURIComponent(message);
-  if (phone) {
-    return `https://wa.me/${phone}?text=${encodedMessage}`;
+  // wa.me requires digits only — strip '+' and formatting from numbers
+  // like +2348146800508 stored in hotel settings.
+  const digits = phone?.replace(/\D/g, '');
+  if (digits) {
+    return `https://wa.me/${digits}?text=${encodedMessage}`;
   }
 
   return `https://wa.me/?text=${encodedMessage}`;
@@ -206,8 +224,11 @@ export function prepareReservationData({
       bookingReference,
       guestName: formData.guest_name || bookingResult?.booking?.guest_name || 'Guest',
       roomName: room?.room_type || bookingResult?.booking?.room?.room_type || 'Selected room',
+      roomNumber: room?.room_number || bookingResult?.booking?.room?.room_number || undefined,
       checkIn: bookingDates.checkIn,
       checkOut: bookingDates.checkOut,
+      numberOfGuests: formData.number_of_guests || bookingResult?.booking?.number_of_guests || undefined,
+      total,
     }),
   };
 }

@@ -315,7 +315,10 @@ export default function BookingPage() {
   };
 
   const handleVerifyPayment = () => {
-    const whatsappUrl = bookingResult?.payment_link || buildWhatsAppUrl(reservationSummary.whatsappMessage, formData.guest_phone || bookingResult?.booking?.guest_phone);
+    // Always message the hotel (manager_whatsapp) with the booking details.
+    // bookingResult.payment_link is the manager->guest payment-link message
+    // and must never be used here — it contains no booking reference.
+    const whatsappUrl = buildWhatsAppUrl(reservationSummary.whatsappMessage, hotel?.manager_whatsapp);
     if (typeof window !== 'undefined') {
       window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
     }
