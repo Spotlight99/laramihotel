@@ -1,0 +1,83 @@
+{
+  "hotel": {
+    "id": 1,
+    "name": "Kelvina Hotel",
+    "address": "No 10 Chief Chung Street, Aleto Eleme, Rivers State",
+    "phone": "+2348146800508",
+    "email": "flourishtimothy97@gmail.com",
+    "manager_whatsapp": "+2348146800508",
+    "description": "",
+    "star_rating": 4,
+    "property_type": "Hotel",
+    "website": "",
+    "country": "Nigeria",
+    "payment_template": "Hello! Please use this link to complete your booking payment: {payment_link}",
+    "brand_color": "#C8A96A"
+  },
+  "room_count": 29,
+  "prices": {
+    "STANDARD": {
+      "min": 6500.0,
+      "max": 25000.0,
+      "n": 29
+    }
+  },
+  "sample_rooms": [
+    [
+      "A2",
+      "8000.00",
+      2,
+      null,
+      null
+    ],
+    [
+      "A3",
+      "9000.00",
+      2,
+      null,
+      null
+    ],
+    [
+      "A6",
+      "6500.00",
+      2,
+      null,
+      "4000.00"
+    ],
+    [
+      "D2",
+      "7500.00",
+      2,
+      null,
+      "4000.00"
+    ],
+    [
+      "D3",
+      "6500.00",
+      2,
+      null,
+      "3500.00"
+    ],
+    [
+      "E1",
+      "17500.00",
+      2,
+      null,
+      null
+    ],
+    [
+      "E2",
+      "18000.00",
+      2,
+      null,
+      null
+    ],
+    [
+      "E3",
+      "10500.00",
+      2,
+      "7000.00",
+      null
+    ]
+  ]
+}
